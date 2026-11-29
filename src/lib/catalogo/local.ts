@@ -1,0 +1,66 @@
+// Fuente de datos LOCAL: usa las cartas de ejemplo en memoria.
+// Debe comportarse igual que supabase.ts para que cambiar de fuente no
+// cambie lo que ve el usuario.
+
+import type { Carta, FiltrosCatalogo, FuenteCatalogo } from "@/types/carta";
+import { CARTAS_EJEMPLO } from "./ejemplo";
+import { LIMITE_CATALOGO, esSlugValido } from "./filtros";
+
+const activas = () => CARTAS_EJEMPLO.filter((c) => c.activa);
+
+function cumple(c: Carta, f: FiltrosCatalogo): boolean {
+  if (f.busqueda) {
+    // Sin distinguir mayúsculas (como ILIKE en Postgres).
+    const texto = f.busqueda.toLocaleLowerCase("es-MX");
+    if (!c.nombre.toLocaleLowerCase("es-MX").includes(texto)) return false;
+  }
+  if (f.estado && c.estado !== f.estado) return false;
+  if (f.idioma && c.idioma !== f.idioma) return false;
+  if (f.edicion && c.edicion !== f.edicion) return false;
+  if (f.rareza && c.rareza !== f.rareza) return false;
+  if (f.precioMinCentavos !== undefined && c.precioCentavos < f.precioMinCentavos)
+    return false;
+  if (f.precioMaxCentavos !== undefined && c.precioCentavos > f.precioMaxCentavos)
+    return false;
+  if (f.soloDisponibles && c.cantidad <= 0) return false;
+  return true;
+}
+
+// Mismo orden que supabase.ts: el criterio elegido y, para desempatar,
+// las más recientes primero y luego el id.
+function comparar(f: FiltrosCatalogo) {
+  return (a: Carta, b: Carta) => {
+    if (f.orden === "precio-asc" && a.precioCentavos !== b.precioCentavos)
+      return a.precioCentavos - b.precioCentavos;
+    if (f.orden === "precio-desc" && a.precioCentavos !== b.precioCentavos)
+      return b.precioCentavos - a.precioCentavos;
+    if (a.createdAt !== b.createdAt) return a.createdAt < b.createdAt ? 1 : -1;
+    return a.id < b.id ? -1 : 1;
+  };
+}
+
+function unicosOrdenados(valores: string[]): string[] {
+  return [...new Set(valores)].sort((a, b) => a.localeCompare(b, "es-MX"));
+}
+
+export const local: FuenteCatalogo = {
+  async listarCartas(filtros) {
+    return activas()
+      .filter((c) => cumple(c, filtros))
+      .sort(comparar(filtros))
+      .slice(0, LIMITE_CATALOGO);
+  },
+
+  async obtenerCartaPorSlug(slug) {
+    if (!esSlugValido(slug)) return null;
+    return activas().find((c) => c.slug === slug) ?? null;
+  },
+
+  async listarOpcionesFiltro() {
+    const cartas = activas();
+    return {
+      ediciones: unicosOrdenados(cartas.map((c) => c.edicion)),
+      rarezas: unicosOrdenados(cartas.map((c) => c.rareza)),
+    };
+  },
+};
