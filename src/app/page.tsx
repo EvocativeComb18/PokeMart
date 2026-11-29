@@ -1,5 +1,8 @@
 import type { CSSProperties } from "react";
 import Link from "next/link";
+import { CONTENEDOR } from "@/components/contenedor";
+import { SiteFooter } from "@/components/site-footer";
+import { SiteNav } from "@/components/site-nav";
 
 const FAN = [
   { name: "Lugia V", hp: 220, a: "#5b8cff", b: "#2b1a7a" },
@@ -28,21 +31,10 @@ const BENEFITS = [
   },
 ];
 
-const container = "px-5 md:px-[max(20px,calc(50%-540px))]";
-
 export default function Home() {
   return (
     <>
-      <nav
-        className={`sticky top-0 z-20 flex h-[52px] items-center justify-between border-b border-white/8 bg-black/72 backdrop-blur-xl backdrop-saturate-[1.8] ${container}`}
-      >
-        <Link href="/" className="text-[19px] font-semibold tracking-[-0.02em]">
-          Holo
-        </Link>
-        <a href="#por-que" className="text-[13px] text-[#c7c7cc] hover:text-white">
-          Por qué Holo
-        </a>
-      </nav>
+      <SiteNav />
 
       <main className="flex-1">
         <header className="overflow-hidden px-5 pt-[72px] text-center">
@@ -53,9 +45,15 @@ export default function Home() {
             Piezas seleccionadas, con fotos reales y estado de conservación.
           </p>
           <div className="mt-7 flex flex-wrap justify-center gap-3.5">
+            <Link
+              href="/catalogo"
+              className="inline-block rounded-full bg-accent px-[22px] py-[11px] text-[17px] text-white transition-colors hover:bg-accent-press"
+            >
+              Ver catálogo
+            </Link>
             <a
               href="#por-que"
-              className="inline-block rounded-full bg-accent px-[22px] py-[11px] text-[17px] text-white transition-colors hover:bg-accent-press"
+              className="inline-block rounded-full px-[22px] py-[11px] text-[17px] text-accent hover:underline"
             >
               Conocer más
             </a>
@@ -82,7 +80,7 @@ export default function Home() {
           </div>
         </header>
 
-        <section id="por-que" className={`pt-24 ${container}`}>
+        <section id="por-que" className={`pt-24 ${CONTENEDOR}`}>
           <h2 className="text-[clamp(30px,4.5vw,48px)] leading-[1.1] font-bold tracking-[-0.03em]">
             Compra con confianza.
           </h2>
@@ -97,11 +95,7 @@ export default function Home() {
         </section>
       </main>
 
-      <footer
-        className={`mt-24 border-t border-line pt-7 pb-10 text-xs text-muted ${container}`}
-      >
-        © Holo. Precios en pesos mexicanos (MXN).
-      </footer>
+      <SiteFooter />
     </>
   );
 }
