@@ -1,0 +1,29 @@
+import Link from "next/link";
+import { CONTENEDOR } from "./contenedor";
+
+// Barra de navegación compartida. `actual` marca la sección donde está el
+// usuario (para lectores de pantalla y estilo).
+export function SiteNav({ actual }: { actual?: "catalogo" }) {
+  return (
+    <nav
+      aria-label="Principal"
+      className={`sticky top-0 z-20 flex h-[52px] items-center justify-between border-b border-white/8 bg-black/72 backdrop-blur-xl backdrop-saturate-[1.8] ${CONTENEDOR}`}
+    >
+      <Link href="/" className="text-[19px] font-semibold tracking-[-0.02em]">
+        Holo
+      </Link>
+      <div className="flex items-center gap-6 text-[13px]">
+        <Link
+          href="/catalogo"
+          aria-current={actual === "catalogo" ? "page" : undefined}
+          className="text-[#c7c7cc] hover:text-white aria-[current=page]:text-white"
+        >
+          Catálogo
+        </Link>
+        <Link href="/#por-que" className="text-[#c7c7cc] hover:text-white">
+          Por qué Holo
+        </Link>
+      </div>
+    </nav>
+  );
+}
