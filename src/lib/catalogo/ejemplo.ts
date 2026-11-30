@@ -1,11 +1,15 @@
-// ⚠️ DATOS DE EJEMPLO: solo para desarrollo. NUNCA deben salir a producción.
-// Son 8 cartas sueltas: 7 activas (una agotada) y 1 inactiva, para probar que las
-// inactivas no se ven. Sin fotos: se muestra el dibujo en CSS.
+// ⚠️ DATOS DE EJEMPLO: NO SON STOCK REAL. Solo para ver cómo se ve la tienda.
+// NUNCA deben salir a producción ni cargarse en Supabase.
+// El stock real está en reales.ts.
+//
+// Son 11 cartas sueltas inventadas: 10 activas (una agotada) y 1 inactiva,
+// para probar que las inactivas no se ven. Sin fotos: se muestra el dibujo en CSS.
 
 import type { Producto } from "@/types/producto";
 
 export const PRODUCTOS_EJEMPLO: Producto[] = [
   {
+    // EJEMPLO
     id: "00000000-0000-4000-8000-000000000001",
     slug: "charizard-ex-obsidian-flames",
     tipo: "carta_suelta",
@@ -24,6 +28,7 @@ export const PRODUCTOS_EJEMPLO: Producto[] = [
     updatedAt: "2026-11-20T18:00:00.000Z",
   },
   {
+    // EJEMPLO
     id: "00000000-0000-4000-8000-000000000002",
     slug: "lugia-v-silver-tempest",
     tipo: "carta_suelta",
@@ -41,6 +46,7 @@ export const PRODUCTOS_EJEMPLO: Producto[] = [
     updatedAt: "2026-11-21T18:00:00.000Z",
   },
   {
+    // EJEMPLO
     id: "00000000-0000-4000-8000-000000000003",
     slug: "gengar-vmax-fusion-strike",
     tipo: "carta_suelta",
@@ -58,6 +64,7 @@ export const PRODUCTOS_EJEMPLO: Producto[] = [
     updatedAt: "2026-11-22T18:00:00.000Z",
   },
   {
+    // EJEMPLO
     id: "00000000-0000-4000-8000-000000000004",
     slug: "pikachu-151",
     tipo: "carta_suelta",
@@ -75,6 +82,7 @@ export const PRODUCTOS_EJEMPLO: Producto[] = [
     updatedAt: "2026-11-23T18:00:00.000Z",
   },
   {
+    // EJEMPLO
     id: "00000000-0000-4000-8000-000000000005",
     slug: "mewtwo-base-set",
     tipo: "carta_suelta",
@@ -93,6 +101,7 @@ export const PRODUCTOS_EJEMPLO: Producto[] = [
     updatedAt: "2026-11-24T18:00:00.000Z",
   },
   {
+    // EJEMPLO
     id: "00000000-0000-4000-8000-000000000006",
     slug: "umbreon-vmax-evolving-skies",
     tipo: "carta_suelta",
@@ -110,6 +119,7 @@ export const PRODUCTOS_EJEMPLO: Producto[] = [
     updatedAt: "2026-11-25T18:00:00.000Z",
   },
   {
+    // EJEMPLO
     id: "00000000-0000-4000-8000-000000000007",
     slug: "bulbasaur-151",
     tipo: "carta_suelta",
@@ -127,6 +137,7 @@ export const PRODUCTOS_EJEMPLO: Producto[] = [
     updatedAt: "2026-11-26T18:00:00.000Z",
   },
   {
+    // EJEMPLO
     // INACTIVA: no debe aparecer en el catálogo y su página debe dar 404.
     id: "00000000-0000-4000-8000-000000000008",
     slug: "mew-ex-paldean-fates",
@@ -143,5 +154,59 @@ export const PRODUCTOS_EJEMPLO: Producto[] = [
     activa: false,
     createdAt: "2026-11-27T18:00:00.000Z",
     updatedAt: "2026-11-27T18:00:00.000Z",
+  },
+  {
+    // EJEMPLO
+    id: "00000000-0000-4000-8000-000000000009",
+    slug: "mega-gardevoir-ex-mega-evolution",
+    tipo: "carta_suelta",
+    nombre: "Mega Gardevoir ex",
+    edicion: "Mega Evolution",
+    rareza: "Doble Rara",
+    estado: "Near Mint",
+    idioma: "Español",
+    precioCentavos: 34900,
+    cantidad: 2,
+    descripcion: "Carta de ejemplo para visualizar la tienda.",
+    fotos: [],
+    activa: true,
+    createdAt: "2026-11-28T18:00:03.000Z",
+    updatedAt: "2026-11-28T18:00:03.000Z",
+  },
+  {
+    // EJEMPLO
+    id: "00000000-0000-4000-8000-000000000010",
+    slug: "mega-lucario-ex-mega-evolution",
+    tipo: "carta_suelta",
+    nombre: "Mega Lucario ex",
+    edicion: "Mega Evolution",
+    rareza: "Doble Rara",
+    estado: "Mint",
+    idioma: "Inglés",
+    precioCentavos: 29900,
+    cantidad: 1,
+    descripcion: "Carta de ejemplo para visualizar la tienda.",
+    fotos: [],
+    activa: true,
+    createdAt: "2026-11-28T18:00:02.000Z",
+    updatedAt: "2026-11-28T18:00:02.000Z",
+  },
+  {
+    // EJEMPLO
+    id: "00000000-0000-4000-8000-000000000011",
+    slug: "mega-kangaskhan-ex-mega-evolution",
+    tipo: "carta_suelta",
+    nombre: "Mega Kangaskhan ex",
+    edicion: "Mega Evolution",
+    rareza: "Rara Ilustración Especial",
+    estado: "Excelente",
+    idioma: "Español",
+    precioCentavos: 89900,
+    cantidad: 1,
+    descripcion: "Carta de ejemplo para visualizar la tienda.",
+    fotos: [],
+    activa: true,
+    createdAt: "2026-11-28T18:00:01.000Z",
+    updatedAt: "2026-11-28T18:00:01.000Z",
   },
 ];

@@ -1,12 +1,15 @@
-// Fuente de datos LOCAL: usa los productos de ejemplo en memoria.
+// Fuente de datos LOCAL: en memoria, con los productos reales (reales.ts) y
+// los de ejemplo (ejemplo.ts).
 // Debe comportarse igual que supabase.ts para que cambiar de fuente no
 // cambie lo que ve el usuario.
 
 import type { Producto, FiltrosCatalogo, FuenteCatalogo } from "@/types/producto";
 import { PRODUCTOS_EJEMPLO } from "./ejemplo";
+import { PRODUCTOS_REALES } from "./reales";
 import { LIMITE_CATALOGO, esSlugValido } from "./filtros";
 
-const activos = () => PRODUCTOS_EJEMPLO.filter((c) => c.activa);
+const TODOS: Producto[] = [...PRODUCTOS_REALES, ...PRODUCTOS_EJEMPLO];
+const activos = () => TODOS.filter((c) => c.activa);
 
 function cumple(c: Producto, f: FiltrosCatalogo): boolean {
   if (f.busqueda) {

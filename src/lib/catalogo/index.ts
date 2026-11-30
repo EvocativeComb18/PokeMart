@@ -12,7 +12,8 @@ import { local } from "./local";
 // ╔════════════════════════════════════════════════════════════════════════╗
 // ║  ⚠️  FUENTE DE DATOS DEL CATÁLOGO                                     ║
 // ║                                                                        ║
-// ║  local    = productos de ejemplo (ejemplo.ts). SOLO PARA DESARROLLO.   ║
+// ║  local    = en memoria: reales.ts + ejemplo.ts. SOLO DESARROLLO.       ║
+// ║             (ejemplo.ts NO es stock real)                              ║
 // ║  supabase = tabla public.productos (requiere 0002_productos.sql).      ║
 // ║                                                                        ║
 // ║  ANTES DE LANZAR: cambiar a `supabase`. Ver CLAUDE.md,                 ║
