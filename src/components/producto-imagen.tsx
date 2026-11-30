@@ -1,6 +1,6 @@
 import type { CSSProperties } from "react";
 
-// Pares de colores para el dibujo de respaldo (cuando la carta no tiene foto).
+// Pares de colores para el dibujo de respaldo (cuando el producto no tiene foto).
 const COLORES = [
   ["#ffb23d", "#c2301e"],
   ["#5b8cff", "#2b1a7a"],
@@ -10,7 +10,7 @@ const COLORES = [
   ["#ff7aa8", "#7a1a4a"],
 ] as const;
 
-// Siempre el mismo color para la misma carta (según su slug).
+// Siempre el mismo color para el mismo producto (según su slug).
 function colorPara(slug: string) {
   let suma = 0;
   for (const letra of slug) suma = (suma * 31 + letra.charCodeAt(0)) >>> 0;
@@ -26,7 +26,7 @@ type Props = {
   prioridad?: boolean;
 };
 
-export function CartaImagen({ nombre, slug, fotos, className = "", prioridad }: Props) {
+export function ProductoImagen({ nombre, slug, fotos, className = "", prioridad }: Props) {
   const foto = fotos[0];
 
   if (foto) {

@@ -1,5 +1,5 @@
 // Tipos del catálogo. Las listas cerradas deben coincidir con los CHECK de
-// supabase/migrations/0002_cartas.sql.
+// supabase/migrations/0002_productos.sql.
 
 export const ESTADOS = ["Mint", "Near Mint", "Excelente", "Jugada"] as const;
 export type Estado = (typeof ESTADOS)[number];
@@ -15,7 +15,7 @@ export const ORDENES = [
 ] as const;
 export type Orden = (typeof ORDENES)[number]["valor"];
 
-export type Carta = {
+export type Producto = {
   id: string;
   slug: string;
   nombre: string;
@@ -45,16 +45,16 @@ export type FiltrosCatalogo = {
   orden: Orden;
 };
 
-// Opciones de edición y rareza: salen de las cartas activas.
+// Opciones de edición y rareza: salen de los productos activos.
 export type OpcionesFiltro = {
   ediciones: string[];
   rarezas: string[];
 };
 
 // Lo que toda fuente de datos del catálogo debe ofrecer (local o Supabase).
-// Todas las funciones devuelven SOLO cartas activas.
+// Todas las funciones devuelven SOLO productos activos.
 export type FuenteCatalogo = {
-  listarCartas(filtros: FiltrosCatalogo): Promise<Carta[]>;
-  obtenerCartaPorSlug(slug: string): Promise<Carta | null>;
+  listarProductos(filtros: FiltrosCatalogo): Promise<Producto[]>;
+  obtenerProductoPorSlug(slug: string): Promise<Producto | null>;
   listarOpcionesFiltro(): Promise<OpcionesFiltro>;
 };

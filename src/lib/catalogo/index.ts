@@ -4,20 +4,20 @@ import "server-only";
 // directamente de local.ts o supabase.ts.
 
 import { cache } from "react";
-import type { FuenteCatalogo } from "@/types/carta";
+import type { FuenteCatalogo } from "@/types/producto";
 import { local } from "./local";
 // Para usar Supabase: descomenta esta línea y cambia `fuente` abajo.
 // import { supabase } from "./supabase";
 
-// ╔══════════════════════════════════════════════════════════════════════╗
-// ║  ⚠️  FUENTE DE DATOS DEL CATÁLOGO                                       ║
-// ║                                                                      ║
-// ║  local    = cartas de ejemplo (ejemplo.ts). SOLO PARA DESARROLLO.    ║
-// ║  supabase = tabla public.cartas (requiere correr 0002_cartas.sql).   ║
-// ║                                                                      ║
-// ║  ANTES DE LANZAR: cambiar a `supabase`. Ver CLAUDE.md,               ║
-// ║  sección "Pendientes antes de lanzar".                               ║
-// ╚══════════════════════════════════════════════════════════════════════╝
+// ╔════════════════════════════════════════════════════════════════════════╗
+// ║  ⚠️  FUENTE DE DATOS DEL CATÁLOGO                                     ║
+// ║                                                                        ║
+// ║  local    = productos de ejemplo (ejemplo.ts). SOLO PARA DESARROLLO.   ║
+// ║  supabase = tabla public.productos (requiere 0002_productos.sql).      ║
+// ║                                                                        ║
+// ║  ANTES DE LANZAR: cambiar a `supabase`. Ver CLAUDE.md,                 ║
+// ║  sección "Pendientes antes de lanzar".                                 ║
+// ╚════════════════════════════════════════════════════════════════════════╝
 const fuente: FuenteCatalogo = local;
 
 // Candado: los datos de ejemplo nunca deben servirse en producción.
@@ -32,13 +32,13 @@ function fuenteActiva(): FuenteCatalogo {
   return fuente;
 }
 
-export const listarCartas: FuenteCatalogo["listarCartas"] = (filtros) =>
-  fuenteActiva().listarCartas(filtros);
+export const listarProductos: FuenteCatalogo["listarProductos"] = (filtros) =>
+  fuenteActiva().listarProductos(filtros);
 
-// cache(): si la página y sus metadatos piden la misma carta en la misma
+// cache(): si la página y sus metadatos piden el mismo producto en la misma
 // petición, se consulta una sola vez. No guarda nada entre visitantes.
-export const obtenerCartaPorSlug = cache<FuenteCatalogo["obtenerCartaPorSlug"]>(
-  (slug) => fuenteActiva().obtenerCartaPorSlug(slug),
+export const obtenerProductoPorSlug = cache<FuenteCatalogo["obtenerProductoPorSlug"]>(
+  (slug) => fuenteActiva().obtenerProductoPorSlug(slug),
 );
 
 export const listarOpcionesFiltro: FuenteCatalogo["listarOpcionesFiltro"] = () =>

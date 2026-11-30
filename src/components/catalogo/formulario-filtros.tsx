@@ -6,7 +6,7 @@ import {
   ORDENES,
   type FiltrosCatalogo,
   type OpcionesFiltro,
-} from "@/types/carta";
+} from "@/types/producto";
 
 // Formulario de filtros. Es un <form method="get"> normal: funciona sin
 // JavaScript y deja los filtros en la URL (se pueden compartir o guardar).

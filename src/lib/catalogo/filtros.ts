@@ -12,15 +12,15 @@ import {
   type Idioma,
   type OpcionesFiltro,
   type Orden,
-} from "@/types/carta";
+} from "@/types/producto";
 
-// Máximo de cartas por página. Todavía no hay paginación real: con más de
-// 48 cartas, las demás no se muestran (ver "Pendientes antes de lanzar").
+// Máximo de productos por página. Todavía no hay paginación real: con más de
+// 48 productos, los demás no se muestran (ver "Pendientes antes de lanzar").
 export const LIMITE_CATALOGO = 48;
 
 export const MAX_BUSQUEDA = 60;
 
-// Igual que el CHECK de slug en 0002_cartas.sql.
+// Igual que el CHECK de slug en 0002_productos.sql.
 const SLUG_VALIDO = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 export function esSlugValido(slug: string): boolean {
   return slug.length <= 120 && SLUG_VALIDO.test(slug);
@@ -70,7 +70,7 @@ export function leerFiltros(
     busqueda: limpiarBusqueda(primero(params.q)),
     estado: enLista<Estado>(ESTADOS, primero(params.estado)),
     idioma: enLista<Idioma>(IDIOMAS, primero(params.idioma)),
-    // Edición y rareza: solo se aceptan valores que existen en cartas activas.
+    // Edición y rareza: solo se aceptan valores que existen en productos activos.
     edicion: enLista(opciones.ediciones, primero(params.edicion)),
     rareza: enLista(opciones.rarezas, primero(params.rareza)),
     precioMinCentavos: min,

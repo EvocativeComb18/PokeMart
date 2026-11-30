@@ -1,14 +1,14 @@
--- 0002_cartas.sql
--- Tabla de cartas del catálogo, con RLS y permisos mínimos.
+-- 0002_productos.sql
+-- Tabla de productos del catálogo, con RLS y permisos mínimos.
 -- Requiere 0001_admins.sql (usa public.is_admin()).
 -- Correr en el editor SQL del proyecto de DESARROLLO.
 
 begin;
 
--- 1. Tabla de cartas.
+-- 1. Tabla de productos.
 --    Los precios se guardan en centavos (entero) para evitar errores de
 --    redondeo con decimales: $1,250.50 MXN = 125050.
-create table public.cartas (
+create table public.productos (
   id              uuid primary key default gen_random_uuid(),
 
   -- Identificador para la URL (/catalogo/<slug>): solo minúsculas, números
@@ -26,7 +26,7 @@ create table public.cartas (
   estado          text not null
                   check (estado in ('Mint', 'Near Mint', 'Excelente', 'Jugada')),
 
-  -- Idioma de la carta: lista cerrada.
+  -- Idioma del producto: lista cerrada.
   idioma          text not null
                   check (idioma in ('Español', 'Inglés', 'Japonés', 'Otro')),
 
@@ -37,8 +37,8 @@ create table public.cartas (
   -- Rutas o URLs de las fotos (Supabase Storage se conecta en otro paso).
   fotos           text[] not null default '{}',
 
-  -- Solo las cartas activas se muestran al público. Por defecto una carta
-  -- nueva queda oculta hasta que el admin la active.
+  -- Solo los productos activos se muestran al público. Por defecto uno
+  -- nuevo queda oculto hasta que el admin lo active.
   activa          boolean not null default false,
 
   created_at      timestamptz not null default now(),
@@ -46,14 +46,14 @@ create table public.cartas (
 );
 
 -- Índice para el orden por defecto del catálogo (más recientes, solo activas).
-create index cartas_activas_recientes_idx
-  on public.cartas (created_at desc)
+create index productos_activas_recientes_idx
+  on public.productos (created_at desc)
   where activa;
 
 -- 2. Trigger: actualiza updated_at cada vez que se edita una fila.
 --    search_path = '': la función no busca objetos en esquemas implícitos
 --    (now() viene de pg_catalog, que siempre está disponible).
-create function public.cartas_actualizar_updated_at()
+create function public.productos_actualizar_updated_at()
 returns trigger
 language plpgsql
 set search_path = ''
@@ -64,19 +64,19 @@ begin
 end;
 $$;
 
-create trigger cartas_updated_at
-  before update on public.cartas
+create trigger productos_updated_at
+  before update on public.productos
   for each row
-  execute function public.cartas_actualizar_updated_at();
+  execute function public.productos_actualizar_updated_at();
 
 -- 3. RLS activo: sin una política que lo permita, nadie puede hacer nada.
-alter table public.cartas enable row level security;
+alter table public.productos enable row level security;
 
 -- 3a. Lectura pública: visitantes (anon) y usuarios con sesión ven SOLO las
---     cartas activas. Esta política no llama is_admin(): anon no tiene
+--     productos activos. Esta política no llama is_admin(): anon no tiene
 --     permiso para ejecutarla (se le quitó en 0001).
-create policy cartas_lectura_publica
-  on public.cartas
+create policy productos_lectura_publica
+  on public.productos
   for select
   to anon, authenticated
   using (activa);
@@ -84,31 +84,31 @@ create policy cartas_lectura_publica
 -- 3b. El admin ve también las inactivas. Solo para authenticated.
 --     (select ...) hace que Postgres evalúe is_admin() una vez por consulta
 --     y no una vez por fila.
-create policy cartas_lectura_admin
-  on public.cartas
+create policy productos_lectura_admin
+  on public.productos
   for select
   to authenticated
   using ((select public.is_admin()));
 
 -- 3c. Insertar: solo admin. WITH CHECK revisa la fila nueva.
-create policy cartas_insertar_admin
-  on public.cartas
+create policy productos_insertar_admin
+  on public.productos
   for insert
   to authenticated
   with check ((select public.is_admin()));
 
 -- 3d. Editar: solo admin. USING decide qué filas puede tocar y WITH CHECK
 --     revisa cómo quedan después del cambio.
-create policy cartas_editar_admin
-  on public.cartas
+create policy productos_editar_admin
+  on public.productos
   for update
   to authenticated
   using ((select public.is_admin()))
   with check ((select public.is_admin()));
 
 -- 3e. Borrar: solo admin.
-create policy cartas_borrar_admin
-  on public.cartas
+create policy productos_borrar_admin
+  on public.productos
   for delete
   to authenticated
   using ((select public.is_admin()));
@@ -117,13 +117,13 @@ create policy cartas_borrar_admin
 --    Primero se quita todo por si acaso, luego se da solo lo necesario.
 --    Los permisos dicen QUÉ operación se puede intentar; RLS decide sobre
 --    QUÉ filas.
-revoke all on table public.cartas from anon, authenticated;
+revoke all on table public.productos from anon, authenticated;
 
--- Visitantes: entrar al esquema y leer (RLS limita a cartas activas).
+-- Visitantes: entrar al esquema y leer (RLS limita a productos activos).
 grant usage on schema public to anon;
-grant select on table public.cartas to anon;
+grant select on table public.productos to anon;
 
 -- Usuarios con sesión: leer y, si son admin (RLS), crear, editar y borrar.
-grant select, insert, update, delete on table public.cartas to authenticated;
+grant select, insert, update, delete on table public.productos to authenticated;
 
 commit;

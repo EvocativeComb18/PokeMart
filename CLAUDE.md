@@ -13,16 +13,16 @@ Fuera de alcance: otros vendedores, comisiones, verificación de vendedores, pre
 ## Estado actual: Fase 1, cimientos
 - Paso 1 terminado: proyecto Next.js y home.
 - Paso 2 terminado: Supabase conectado, login y protección de /admin (solo admins, con `requireAdmin()` y la tabla `admins`).
-- Paso 3 en curso: catálogo público (/catalogo y /catalogo/[slug]) con filtros, búsqueda y orden. Usa datos de ejemplo (fuente `local`). La migración `0002_cartas.sql` está escrita, pero falta revisarla y correrla en el proyecto de desarrollo.
+- Paso 3 en curso: catálogo público (/catalogo y /catalogo/[slug]) con filtros, búsqueda y orden. Usa datos de ejemplo (fuente `local`). La migración `0002_productos.sql` está escrita, pero falta revisarla y correrla en el proyecto de desarrollo.
 
 ## Pendientes antes de lanzar
 - Cambiar la fuente de datos del catálogo de `local` a `supabase` en `src/lib/catalogo/index.ts`.
 - Los datos de ejemplo (`src/lib/catalogo/ejemplo.ts`) NUNCA deben salir a producción. Hay un candado que da error si la fuente es `local` en la producción de Vercel.
-- Probar `supabase.ts` contra la base real después de correr `0002_cartas.sql` y antes de dejar Supabase como fuente definitiva.
-- Paginación real: hoy el catálogo muestra máximo 48 cartas; con más de 48, las demás no se ven.
-- Fotos: configurar `images.remotePatterns` en `next.config.ts` cuando se conecte Supabase Storage (y pasar `CartaImagen` a `next/image`).
-- Cuando existan pedidos: ocultar cartas con `activa = false` en lugar de borrarlas, para no romper el historial de pedidos.
-- 404 de cartas: hoy una carta inexistente o inactiva muestra la pantalla de "no disponible" con `noindex`, pero responde HTTP 200 (así funciona el streaming de Next 16 con cacheComponents). Si se quiere un 404 real, hay que revisar el slug en el proxy.
+- Probar `supabase.ts` contra la base real después de correr `0002_productos.sql` y antes de dejar Supabase como fuente definitiva.
+- Paginación real: hoy el catálogo muestra máximo 48 productos; con más de 48, los demás no se ven.
+- Fotos: configurar `images.remotePatterns` en `next.config.ts` cuando se conecte Supabase Storage (y pasar `ProductoImagen` a `next/image`).
+- Cuando existan pedidos: ocultar productos con `activa = false` en lugar de borrarlos, para no romper el historial de pedidos.
+- 404 de productos: hoy un producto inexistente o inactivo muestra la pantalla de "no disponible" con `noindex`, pero responde HTTP 200 (así funciona el streaming de Next 16 con cacheComponents). Si se quiere un 404 real, hay que revisar el slug en el proxy.
 
 ## Reglas
 - Trabaja en pasos pequeños. Antes de cambios grandes, propón un plan y espera mi aprobación.

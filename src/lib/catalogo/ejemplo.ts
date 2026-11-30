@@ -1,10 +1,10 @@
 // ⚠️ DATOS DE EJEMPLO: solo para desarrollo. NUNCA deben salir a producción.
-// Son 8 cartas: 7 activas (una agotada) y 1 inactiva, para probar que las
+// Son 8 cartas sueltas: 7 activas (una agotada) y 1 inactiva, para probar que las
 // inactivas no se ven. Sin fotos: se muestra el dibujo en CSS.
 
-import type { Carta } from "@/types/carta";
+import type { Producto } from "@/types/producto";
 
-export const CARTAS_EJEMPLO: Carta[] = [
+export const PRODUCTOS_EJEMPLO: Producto[] = [
   {
     id: "00000000-0000-4000-8000-000000000001",
     slug: "charizard-ex-obsidian-flames",

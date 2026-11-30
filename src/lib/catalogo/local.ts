@@ -1,14 +1,14 @@
-// Fuente de datos LOCAL: usa las cartas de ejemplo en memoria.
+// Fuente de datos LOCAL: usa los productos de ejemplo en memoria.
 // Debe comportarse igual que supabase.ts para que cambiar de fuente no
 // cambie lo que ve el usuario.
 
-import type { Carta, FiltrosCatalogo, FuenteCatalogo } from "@/types/carta";
-import { CARTAS_EJEMPLO } from "./ejemplo";
+import type { Producto, FiltrosCatalogo, FuenteCatalogo } from "@/types/producto";
+import { PRODUCTOS_EJEMPLO } from "./ejemplo";
 import { LIMITE_CATALOGO, esSlugValido } from "./filtros";
 
-const activas = () => CARTAS_EJEMPLO.filter((c) => c.activa);
+const activos = () => PRODUCTOS_EJEMPLO.filter((c) => c.activa);
 
-function cumple(c: Carta, f: FiltrosCatalogo): boolean {
+function cumple(c: Producto, f: FiltrosCatalogo): boolean {
   if (f.busqueda) {
     // Sin distinguir mayúsculas (como ILIKE en Postgres).
     const texto = f.busqueda.toLocaleLowerCase("es-MX");
@@ -29,7 +29,7 @@ function cumple(c: Carta, f: FiltrosCatalogo): boolean {
 // Mismo orden que supabase.ts: el criterio elegido y, para desempatar,
 // las más recientes primero y luego el id.
 function comparar(f: FiltrosCatalogo) {
-  return (a: Carta, b: Carta) => {
+  return (a: Producto, b: Producto) => {
     if (f.orden === "precio-asc" && a.precioCentavos !== b.precioCentavos)
       return a.precioCentavos - b.precioCentavos;
     if (f.orden === "precio-desc" && a.precioCentavos !== b.precioCentavos)
@@ -44,23 +44,23 @@ function unicosOrdenados(valores: string[]): string[] {
 }
 
 export const local: FuenteCatalogo = {
-  async listarCartas(filtros) {
-    return activas()
+  async listarProductos(filtros) {
+    return activos()
       .filter((c) => cumple(c, filtros))
       .sort(comparar(filtros))
       .slice(0, LIMITE_CATALOGO);
   },
 
-  async obtenerCartaPorSlug(slug) {
+  async obtenerProductoPorSlug(slug) {
     if (!esSlugValido(slug)) return null;
-    return activas().find((c) => c.slug === slug) ?? null;
+    return activos().find((c) => c.slug === slug) ?? null;
   },
 
   async listarOpcionesFiltro() {
-    const cartas = activas();
+    const productos = activos();
     return {
-      ediciones: unicosOrdenados(cartas.map((c) => c.edicion)),
-      rarezas: unicosOrdenados(cartas.map((c) => c.rareza)),
+      ediciones: unicosOrdenados(productos.map((c) => c.edicion)),
+      rarezas: unicosOrdenados(productos.map((c) => c.rareza)),
     };
   },
 };

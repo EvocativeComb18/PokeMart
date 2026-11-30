@@ -2,13 +2,13 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { FormularioFiltros } from "@/components/catalogo/formulario-filtros";
-import { TarjetaCarta } from "@/components/catalogo/tarjeta-carta";
+import { TarjetaProducto } from "@/components/catalogo/tarjeta-producto";
 import { CONTENEDOR } from "@/components/contenedor";
 import {
   LIMITE_CATALOGO,
   hayFiltrosActivos,
   leerFiltros,
-  listarCartas,
+  listarProductos,
   listarOpcionesFiltro,
   type ParametrosURL,
 } from "@/lib/catalogo";
@@ -16,7 +16,7 @@ import {
 export const metadata: Metadata = {
   title: "Catálogo | Holo",
   description:
-    "Explora cartas Pokémon con fotos reales y estado de conservación. Precios en MXN.",
+    "Explora cartas sueltas y productos sellados de Pokémon. Precios en MXN.",
 };
 
 // El título se envía de inmediato. Los filtros y resultados dependen de la
@@ -43,22 +43,22 @@ async function Resultados({ searchParams }: { searchParams: Promise<ParametrosUR
   const params = await searchParams;
   const opciones = await listarOpcionesFiltro();
   const filtros = leerFiltros(params, opciones);
-  const cartas = await listarCartas(filtros);
+  const productos = await listarProductos(filtros);
 
   return (
     <div className="mt-8">
       <FormularioFiltros filtros={filtros} opciones={opciones} />
 
       <p className="mt-6 text-[13px] text-muted">
-        {cartas.length === 1 ? "1 carta" : `${cartas.length} cartas`}
-        {cartas.length === LIMITE_CATALOGO &&
+        {productos.length === 1 ? "1 producto" : `${productos.length} productos`}
+        {productos.length === LIMITE_CATALOGO &&
           ` (se muestran las primeras ${LIMITE_CATALOGO})`}
       </p>
 
-      {cartas.length > 0 ? (
+      {productos.length > 0 ? (
         <ul className="mt-4 grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4">
-          {cartas.map((carta) => (
-            <TarjetaCarta key={carta.id} carta={carta} />
+          {productos.map((producto) => (
+            <TarjetaProducto key={producto.id} producto={producto} />
           ))}
         </ul>
       ) : (
@@ -66,7 +66,7 @@ async function Resultados({ searchParams }: { searchParams: Promise<ParametrosUR
           {hayFiltrosActivos(filtros) ? (
             <>
               <p className="text-[19px] font-semibold">
-                No encontramos cartas con esos filtros.
+                No encontramos productos con esos filtros.
               </p>
               <p className="mt-2 text-[15px] text-muted">
                 Prueba con menos filtros o{" "}
@@ -78,7 +78,7 @@ async function Resultados({ searchParams }: { searchParams: Promise<ParametrosUR
             </>
           ) : (
             <p className="text-[19px] font-semibold">
-              Todavía no hay cartas en el catálogo.
+              Todavía no hay productos en el catálogo.
             </p>
           )}
         </div>
@@ -90,7 +90,7 @@ async function Resultados({ searchParams }: { searchParams: Promise<ParametrosUR
 function Cargando() {
   return (
     <p className="mt-8 text-[15px] text-muted" role="status">
-      Cargando cartas…
+      Cargando productos…
     </p>
   );
 }

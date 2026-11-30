@@ -1,10 +1,10 @@
 import "server-only";
 
-// Fuente de datos SUPABASE: lee la tabla public.cartas (0002_cartas.sql).
+// Fuente de datos SUPABASE: lee la tabla public.productos (0002_productos.sql).
 //
 // Reglas de seguridad de este archivo:
 // - Cliente ANÓNIMO, sin cookies ni sesión: el catálogo es público y no
-//   depende del login. RLS solo deja leer cartas activas.
+//   depende del login. RLS solo deja leer productos activos.
 // - Aun así, cada consulta pide activa = true explícitamente: si algún día
 //   se usara con la sesión de un admin, tampoco mostraría las inactivas.
 // - Nunca se arma un filtro con texto del usuario dentro de .or(), .filter()
@@ -16,15 +16,15 @@ import { supabaseEnv } from "@/lib/supabase/env";
 import {
   ESTADOS,
   IDIOMAS,
-  type Carta,
+  type Producto,
   type FuenteCatalogo,
-} from "@/types/carta";
+} from "@/types/producto";
 import { LIMITE_CATALOGO, esSlugValido } from "./filtros";
 
 const COLUMNAS =
   "id, slug, nombre, edicion, rareza, estado, idioma, precio_centavos, cantidad, descripcion, fotos, activa, created_at, updated_at";
 
-type FilaCarta = {
+type FilaProducto = {
   id: string;
   slug: string;
   nombre: string;
@@ -52,9 +52,9 @@ function clienteAnonimo() {
   });
 }
 
-// Fila de la base de datos -> Carta. Si estado o idioma no son válidos
+// Fila de la base de datos -> Producto. Si estado o idioma no son válidos
 // (no debería pasar por los CHECK), la fila se descarta.
-function aCarta(f: FilaCarta): Carta | null {
+function aProducto(f: FilaProducto): Producto | null {
   const estado = ESTADOS.find((e) => e === f.estado);
   const idioma = IDIOMAS.find((i) => i === f.idioma);
   if (!estado || !idioma) return null;
@@ -93,9 +93,9 @@ function fallo(operacion: string, error: unknown): never {
 }
 
 export const supabase: FuenteCatalogo = {
-  async listarCartas(f) {
+  async listarProductos(f) {
     let consulta = clienteAnonimo()
-      .from("cartas")
+      .from("productos")
       .select(COLUMNAS)
       .eq("activa", true);
 
@@ -120,29 +120,29 @@ export const supabase: FuenteCatalogo = {
       .order("id", { ascending: true })
       .limit(LIMITE_CATALOGO);
 
-    const { data, error } = await consulta.returns<FilaCarta[]>();
-    if (error) fallo("listarCartas", error);
-    return (data ?? []).map(aCarta).filter((c): c is Carta => c !== null);
+    const { data, error } = await consulta.returns<FilaProducto[]>();
+    if (error) fallo("listarProductos", error);
+    return (data ?? []).map(aProducto).filter((c): c is Producto => c !== null);
   },
 
-  async obtenerCartaPorSlug(slug) {
+  async obtenerProductoPorSlug(slug) {
     if (!esSlugValido(slug)) return null;
     const { data, error } = await clienteAnonimo()
-      .from("cartas")
+      .from("productos")
       .select(COLUMNAS)
       .eq("slug", slug)
       .eq("activa", true)
-      .returns<FilaCarta[]>()
+      .returns<FilaProducto[]>()
       .maybeSingle();
-    if (error) fallo("obtenerCartaPorSlug", error);
-    return data ? aCarta(data) : null;
+    if (error) fallo("obtenerProductoPorSlug", error);
+    return data ? aProducto(data) : null;
   },
 
   async listarOpcionesFiltro() {
     // Nota: Supabase devuelve como máximo 1000 filas por consulta. Alcanza de
     // sobra para la fase 1; si el inventario crece, conviene una vista.
     const { data, error } = await clienteAnonimo()
-      .from("cartas")
+      .from("productos")
       .select("edicion, rareza")
       .eq("activa", true)
       .returns<{ edicion: string; rareza: string }[]>();
