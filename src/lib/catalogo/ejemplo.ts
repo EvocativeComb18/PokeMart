@@ -8,6 +8,7 @@ export const PRODUCTOS_EJEMPLO: Producto[] = [
   {
     id: "00000000-0000-4000-8000-000000000001",
     slug: "charizard-ex-obsidian-flames",
+    tipo: "carta_suelta",
     nombre: "Charizard ex",
     edicion: "Obsidian Flames",
     rareza: "Ultra Rara",
@@ -25,6 +26,7 @@ export const PRODUCTOS_EJEMPLO: Producto[] = [
   {
     id: "00000000-0000-4000-8000-000000000002",
     slug: "lugia-v-silver-tempest",
+    tipo: "carta_suelta",
     nombre: "Lugia V",
     edicion: "Silver Tempest",
     rareza: "Ultra Rara",
@@ -41,6 +43,7 @@ export const PRODUCTOS_EJEMPLO: Producto[] = [
   {
     id: "00000000-0000-4000-8000-000000000003",
     slug: "gengar-vmax-fusion-strike",
+    tipo: "carta_suelta",
     nombre: "Gengar VMAX",
     edicion: "Fusion Strike",
     rareza: "Ultra Rara",
@@ -57,6 +60,7 @@ export const PRODUCTOS_EJEMPLO: Producto[] = [
   {
     id: "00000000-0000-4000-8000-000000000004",
     slug: "pikachu-151",
+    tipo: "carta_suelta",
     nombre: "Pikachu",
     edicion: "151",
     rareza: "Común",
@@ -73,6 +77,7 @@ export const PRODUCTOS_EJEMPLO: Producto[] = [
   {
     id: "00000000-0000-4000-8000-000000000005",
     slug: "mewtwo-base-set",
+    tipo: "carta_suelta",
     nombre: "Mewtwo",
     edicion: "Base Set",
     rareza: "Rara Holo",
@@ -90,6 +95,7 @@ export const PRODUCTOS_EJEMPLO: Producto[] = [
   {
     id: "00000000-0000-4000-8000-000000000006",
     slug: "umbreon-vmax-evolving-skies",
+    tipo: "carta_suelta",
     nombre: "Umbreon VMAX",
     edicion: "Evolving Skies",
     rareza: "Rara Secreta",
@@ -106,6 +112,7 @@ export const PRODUCTOS_EJEMPLO: Producto[] = [
   {
     id: "00000000-0000-4000-8000-000000000007",
     slug: "bulbasaur-151",
+    tipo: "carta_suelta",
     nombre: "Bulbasaur",
     edicion: "151",
     rareza: "Común",
@@ -123,6 +130,7 @@ export const PRODUCTOS_EJEMPLO: Producto[] = [
     // INACTIVA: no debe aparecer en el catálogo y su página debe dar 404.
     id: "00000000-0000-4000-8000-000000000008",
     slug: "mew-ex-paldean-fates",
+    tipo: "carta_suelta",
     nombre: "Mew ex",
     edicion: "Paldean Fates",
     rareza: "Rara Ilustración Especial",

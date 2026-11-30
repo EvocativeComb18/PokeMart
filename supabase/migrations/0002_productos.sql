@@ -16,15 +16,21 @@ create table public.productos (
   slug            text not null unique
                   check (slug ~ '^[a-z0-9]+(-[a-z0-9]+)*$' and length(slug) <= 120),
 
+  -- Tipo de producto: carta suelta o producto sellado (ETB, tin, bundle...).
+  tipo            text not null
+                  check (tipo in ('carta_suelta', 'producto_sellado')),
+
   nombre          text not null check (length(trim(nombre)) between 1 and 120),
 
   -- Edición y rareza: texto libre por ahora (no hay lista cerrada).
+  -- La rareza solo aplica a cartas sueltas (ver el CHECK de coherencia).
   edicion         text not null check (length(trim(edicion)) between 1 and 120),
-  rareza          text not null check (length(trim(rareza)) between 1 and 60),
+  rareza          text check (rareza is null or length(trim(rareza)) between 1 and 60),
 
-  -- Estado de conservación: lista cerrada.
+  -- Estado: de conservación para cartas sueltas, o 'Sellado' para productos
+  -- sellados. Qué valor va con qué tipo lo decide el CHECK de coherencia.
   estado          text not null
-                  check (estado in ('Mint', 'Near Mint', 'Excelente', 'Jugada')),
+                  check (estado in ('Mint', 'Near Mint', 'Excelente', 'Jugada', 'Sellado')),
 
   -- Idioma del producto: lista cerrada.
   idioma          text not null
@@ -34,7 +40,8 @@ create table public.productos (
   cantidad        integer not null default 0 check (cantidad >= 0),
   descripcion     text not null default '',
 
-  -- Rutas o URLs de las fotos (Supabase Storage se conecta en otro paso).
+  -- Rutas de las fotos. Por ahora, rutas locales dentro de public/productos/
+  -- (ej. "/productos/etb-gardevoir.jpg"). Supabase Storage, en otro paso.
   fotos           text[] not null default '{}',
 
   -- Solo los productos activos se muestran al público. Por defecto uno
@@ -42,7 +49,18 @@ create table public.productos (
   activa          boolean not null default false,
 
   created_at      timestamptz not null default now(),
-  updated_at      timestamptz not null default now()
+  updated_at      timestamptz not null default now(),
+
+  -- Coherencia entre columnas:
+  -- - producto sellado: estado 'Sellado' y sin rareza.
+  -- - carta suelta: uno de los cuatro estados de conservación y con rareza.
+  constraint productos_tipo_coherente check (
+    (tipo = 'producto_sellado' and estado = 'Sellado' and rareza is null)
+    or
+    (tipo = 'carta_suelta'
+      and estado in ('Mint', 'Near Mint', 'Excelente', 'Jugada')
+      and rareza is not null)
+  )
 );
 
 -- Índice para el orden por defecto del catálogo (más recientes, solo activas).

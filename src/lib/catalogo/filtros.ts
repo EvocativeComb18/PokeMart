@@ -7,11 +7,13 @@ import {
   ESTADOS,
   IDIOMAS,
   ORDENES,
+  TIPOS,
   type Estado,
   type FiltrosCatalogo,
   type Idioma,
   type OpcionesFiltro,
   type Orden,
+  type Tipo,
 } from "@/types/producto";
 
 // Máximo de productos por página. Todavía no hay paginación real: con más de
@@ -65,9 +67,11 @@ export function leerFiltros(
   }
 
   const valoresOrden = ORDENES.map((o) => o.valor);
+  const valoresTipo = TIPOS.map((t) => t.valor);
 
   return {
     busqueda: limpiarBusqueda(primero(params.q)),
+    tipo: enLista<Tipo>(valoresTipo, primero(params.tipo)),
     estado: enLista<Estado>(ESTADOS, primero(params.estado)),
     idioma: enLista<Idioma>(IDIOMAS, primero(params.idioma)),
     // Edición y rareza: solo se aceptan valores que existen en productos activos.
@@ -85,6 +89,7 @@ export function leerFiltros(
 export function hayFiltrosActivos(f: FiltrosCatalogo): boolean {
   return Boolean(
     f.busqueda ||
+      f.tipo ||
       f.estado ||
       f.idioma ||
       f.edicion ||

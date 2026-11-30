@@ -15,21 +15,23 @@ import { createClient } from "@supabase/supabase-js";
 import { supabaseEnv } from "@/lib/supabase/env";
 import {
   ESTADOS,
+  ESTADO_SELLADO,
   IDIOMAS,
-  type Producto,
   type FuenteCatalogo,
+  type Producto,
 } from "@/types/producto";
 import { LIMITE_CATALOGO, esSlugValido } from "./filtros";
 
 const COLUMNAS =
-  "id, slug, nombre, edicion, rareza, estado, idioma, precio_centavos, cantidad, descripcion, fotos, activa, created_at, updated_at";
+  "id, slug, tipo, nombre, edicion, rareza, estado, idioma, precio_centavos, cantidad, descripcion, fotos, activa, created_at, updated_at";
 
 type FilaProducto = {
   id: string;
   slug: string;
+  tipo: string;
   nombre: string;
   edicion: string;
-  rareza: string;
+  rareza: string | null;
   estado: string;
   idioma: string;
   precio_centavos: number;
@@ -52,19 +54,16 @@ function clienteAnonimo() {
   });
 }
 
-// Fila de la base de datos -> Producto. Si estado o idioma no son válidos
-// (no debería pasar por los CHECK), la fila se descarta.
+// Fila de la base de datos -> Producto. Si tipo, estado, rareza o idioma no
+// son coherentes (no debería pasar por los CHECK), la fila se descarta.
 function aProducto(f: FilaProducto): Producto | null {
-  const estado = ESTADOS.find((e) => e === f.estado);
   const idioma = IDIOMAS.find((i) => i === f.idioma);
-  if (!estado || !idioma) return null;
-  return {
+  if (!idioma) return null;
+  const base = {
     id: f.id,
     slug: f.slug,
     nombre: f.nombre,
     edicion: f.edicion,
-    rareza: f.rareza,
-    estado,
     idioma,
     precioCentavos: f.precio_centavos,
     cantidad: f.cantidad,
@@ -74,6 +73,17 @@ function aProducto(f: FilaProducto): Producto | null {
     createdAt: f.created_at,
     updatedAt: f.updated_at,
   };
+
+  if (f.tipo === "producto_sellado") {
+    if (f.estado !== ESTADO_SELLADO || f.rareza !== null) return null;
+    return { ...base, tipo: "producto_sellado", estado: ESTADO_SELLADO, rareza: null };
+  }
+  if (f.tipo === "carta_suelta") {
+    const estado = ESTADOS.find((e) => e === f.estado);
+    if (!estado || f.rareza === null) return null;
+    return { ...base, tipo: "carta_suelta", estado, rareza: f.rareza };
+  }
+  return null;
 }
 
 // Escapa los comodines de LIKE para que el texto se busque literal:
@@ -100,6 +110,7 @@ export const supabase: FuenteCatalogo = {
       .eq("activa", true);
 
     if (f.busqueda) consulta = consulta.ilike("nombre", `%${escaparLike(f.busqueda)}%`);
+    if (f.tipo) consulta = consulta.eq("tipo", f.tipo);
     if (f.estado) consulta = consulta.eq("estado", f.estado);
     if (f.idioma) consulta = consulta.eq("idioma", f.idioma);
     if (f.edicion) consulta = consulta.eq("edicion", f.edicion);
@@ -145,13 +156,16 @@ export const supabase: FuenteCatalogo = {
       .from("productos")
       .select("edicion, rareza")
       .eq("activa", true)
-      .returns<{ edicion: string; rareza: string }[]>();
+      .returns<{ edicion: string; rareza: string | null }[]>();
     if (error) fallo("listarOpcionesFiltro", error);
     const unicos = (v: string[]) =>
       [...new Set(v)].sort((a, b) => a.localeCompare(b, "es-MX"));
     return {
       ediciones: unicos((data ?? []).map((d) => d.edicion)),
-      rarezas: unicos((data ?? []).map((d) => d.rareza)),
+      // Los sellados no tienen rareza: se omiten los nulos.
+      rarezas: unicos(
+        (data ?? []).flatMap((d) => (d.rareza === null ? [] : [d.rareza])),
+      ),
     };
   },
 };

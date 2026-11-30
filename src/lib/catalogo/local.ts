@@ -14,6 +14,7 @@ function cumple(c: Producto, f: FiltrosCatalogo): boolean {
     const texto = f.busqueda.toLocaleLowerCase("es-MX");
     if (!c.nombre.toLocaleLowerCase("es-MX").includes(texto)) return false;
   }
+  if (f.tipo && c.tipo !== f.tipo) return false;
   if (f.estado && c.estado !== f.estado) return false;
   if (f.idioma && c.idioma !== f.idioma) return false;
   if (f.edicion && c.edicion !== f.edicion) return false;
@@ -60,7 +61,10 @@ export const local: FuenteCatalogo = {
     const productos = activos();
     return {
       ediciones: unicosOrdenados(productos.map((c) => c.edicion)),
-      rarezas: unicosOrdenados(productos.map((c) => c.rareza)),
+      // Los sellados no tienen rareza: se omiten los nulos.
+      rarezas: unicosOrdenados(
+        productos.flatMap((c) => (c.rareza === null ? [] : [c.rareza])),
+      ),
     };
   },
 };

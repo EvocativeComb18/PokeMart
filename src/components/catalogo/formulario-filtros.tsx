@@ -4,6 +4,7 @@ import {
   ESTADOS,
   IDIOMAS,
   ORDENES,
+  TIPOS,
   type FiltrosCatalogo,
   type OpcionesFiltro,
 } from "@/types/producto";
@@ -23,16 +24,20 @@ function centavosAPesos(c: number | undefined): string {
 
 type Props = { filtros: FiltrosCatalogo; opciones: OpcionesFiltro };
 
+type Opcion = string | { readonly valor: string; readonly etiqueta: string };
+
 function Selector({
   id,
   texto,
   valor,
   opciones,
+  textoTodos = "Todos",
 }: {
   id: string;
   texto: string;
   valor: string | undefined;
-  opciones: readonly string[];
+  opciones: readonly Opcion[];
+  textoTodos?: string;
 }) {
   return (
     <div>
@@ -40,12 +45,16 @@ function Selector({
         {texto}
       </label>
       <select id={id} name={id} defaultValue={valor ?? ""} className={campo}>
-        <option value="">Todos</option>
-        {opciones.map((o) => (
-          <option key={o} value={o}>
-            {o}
-          </option>
-        ))}
+        <option value="">{textoTodos}</option>
+        {opciones.map((o) => {
+          const { valor: v, etiqueta: e } =
+            typeof o === "string" ? { valor: o, etiqueta: o } : o;
+          return (
+            <option key={v} value={v}>
+              {e}
+            </option>
+          );
+        })}
       </select>
     </div>
   );
@@ -62,23 +71,32 @@ export function FormularioFiltros({ filtros, opciones }: Props) {
         key={JSON.stringify(filtros)}
         className="rounded-[22px] bg-surface p-5"
       >
-        <div>
-          <label htmlFor="q" className={etiqueta}>
-            Buscar por nombre
-          </label>
-          <input
-            id="q"
-            name="q"
-            type="search"
-            maxLength={MAX_BUSQUEDA}
-            defaultValue={filtros.busqueda ?? ""}
-            placeholder="Ej. Charizard"
-            className={campo}
+        <div className="grid gap-4 md:grid-cols-4">
+          <div className="md:col-span-3">
+            <label htmlFor="q" className={etiqueta}>
+              Buscar por nombre
+            </label>
+            <input
+              id="q"
+              name="q"
+              type="search"
+              maxLength={MAX_BUSQUEDA}
+              defaultValue={filtros.busqueda ?? ""}
+              placeholder="Ej. Charizard"
+              className={campo}
+            />
+          </div>
+          <Selector
+            id="tipo"
+            texto="Tipo"
+            valor={filtros.tipo}
+            opciones={TIPOS}
+            textoTodos="Todo"
           />
         </div>
 
         <div className="mt-4 grid grid-cols-2 gap-4 md:grid-cols-4">
-          <Selector id="estado" texto="Estado" valor={filtros.estado} opciones={ESTADOS} />
+          <Selector id="estado" texto="Estado de la carta" valor={filtros.estado} opciones={ESTADOS} />
           <Selector id="idioma" texto="Idioma" valor={filtros.idioma} opciones={IDIOMAS} />
           <Selector
             id="edicion"

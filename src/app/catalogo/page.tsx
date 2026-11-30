@@ -29,7 +29,7 @@ export default function CatalogoPage({ searchParams }: PageProps<"/catalogo">) {
         Catálogo
       </h1>
       <p className="mt-3 max-w-[40ch] text-[17px] text-muted">
-        Cada carta es una pieza única, con su estado de conservación.
+        Cartas sueltas con su estado de conservación y productos sellados.
       </p>
 
       <Suspense fallback={<Cargando />}>

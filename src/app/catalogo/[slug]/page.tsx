@@ -16,7 +16,10 @@ export async function generateMetadata({
   if (!producto) return { title: "Producto no encontrado | Holo" };
   return {
     title: `${producto.nombre} · ${producto.edicion} | Holo`,
-    description: `${producto.nombre} (${producto.edicion}), estado ${producto.estado}, ${producto.idioma}. ${formatoMXN(producto.precioCentavos)} MXN.`,
+    description:
+      producto.tipo === "producto_sellado"
+        ? `${producto.nombre}, producto sellado de ${producto.edicion} en ${producto.idioma}. ${formatoMXN(producto.precioCentavos)} MXN.`
+        : `${producto.nombre} (${producto.edicion}), carta suelta en estado ${producto.estado}, ${producto.idioma}. ${formatoMXN(producto.precioCentavos)} MXN.`,
   };
 }
 
@@ -48,7 +51,9 @@ async function Detalle({ params }: { params: Promise<{ slug: string }> }) {
         <ProductoImagen
           nombre={producto.nombre}
           slug={producto.slug}
+          tipo={producto.tipo}
           fotos={producto.fotos}
+          sizes="(min-width: 768px) 420px, 100vw"
           prioridad
           className="mx-auto max-w-[420px] shadow-[0_40px_80px_rgba(0,0,0,.7)]"
         />
@@ -59,7 +64,9 @@ async function Detalle({ params }: { params: Promise<{ slug: string }> }) {
                 <ProductoImagen
                   nombre={`${producto.nombre}, foto ${i + 2}`}
                   slug={producto.slug}
+                  tipo={producto.tipo}
                   fotos={[foto]}
+                  sizes="100px"
                 />
               </li>
             ))}
@@ -68,7 +75,10 @@ async function Detalle({ params }: { params: Promise<{ slug: string }> }) {
       </div>
 
       <div>
-        <p className="text-[15px] text-muted">{producto.edicion}</p>
+        <p className="text-[15px] text-muted">
+          {producto.tipo === "producto_sellado" ? "Producto sellado" : "Carta suelta"} ·{" "}
+          {producto.edicion}
+        </p>
         <h1 className="mt-1 text-[clamp(32px,4.5vw,48px)] leading-[1.1] font-bold tracking-[-0.03em]">
           {producto.nombre}
         </h1>
@@ -80,22 +90,16 @@ async function Detalle({ params }: { params: Promise<{ slug: string }> }) {
         </div>
 
         <dl className="mt-8 grid grid-cols-2 gap-x-6 gap-y-4 rounded-[22px] bg-surface p-6 text-[15px]">
-          <div>
-            <dt className="text-[13px] text-muted">Estado</dt>
-            <dd>{producto.estado}</dd>
-          </div>
-          <div>
-            <dt className="text-[13px] text-muted">Idioma</dt>
-            <dd>{producto.idioma}</dd>
-          </div>
-          <div>
-            <dt className="text-[13px] text-muted">Rareza</dt>
-            <dd>{producto.rareza}</dd>
-          </div>
-          <div>
-            <dt className="text-[13px] text-muted">Edición</dt>
-            <dd>{producto.edicion}</dd>
-          </div>
+          {producto.tipo === "producto_sellado" ? (
+            <Dato titulo="Tipo" valor="Producto sellado" />
+          ) : (
+            <>
+              <Dato titulo="Estado" valor={producto.estado} />
+              <Dato titulo="Rareza" valor={producto.rareza} />
+            </>
+          )}
+          <Dato titulo="Idioma" valor={producto.idioma} />
+          <Dato titulo="Edición" valor={producto.edicion} />
         </dl>
 
         {producto.descripcion && (
@@ -105,5 +109,14 @@ async function Detalle({ params }: { params: Promise<{ slug: string }> }) {
         )}
       </div>
     </article>
+  );
+}
+
+function Dato({ titulo, valor }: { titulo: string; valor: string }) {
+  return (
+    <div>
+      <dt className="text-[13px] text-muted">{titulo}</dt>
+      <dd>{valor}</dd>
+    </div>
   );
 }

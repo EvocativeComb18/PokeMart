@@ -15,12 +15,16 @@ export function TarjetaProducto({ producto }: { producto: Producto }) {
         <ProductoImagen
           nombre={producto.nombre}
           slug={producto.slug}
+          tipo={producto.tipo}
           fotos={producto.fotos}
+          sizes="(min-width: 1024px) 25vw, (min-width: 768px) 33vw, 50vw"
           className={producto.cantidad > 0 ? "" : "opacity-60"}
         />
         <h2 className="mt-4 text-[17px] leading-tight font-semibold">{producto.nombre}</h2>
         <p className="mt-1 text-[13px] text-muted">
-          {producto.edicion} · {producto.estado} · {producto.idioma}
+          {producto.tipo === "producto_sellado"
+            ? `Producto sellado · ${producto.edicion} · ${producto.idioma}`
+            : `${producto.edicion} · ${producto.estado} · ${producto.idioma}`}
         </p>
         <div className="mt-3 flex items-center justify-between gap-2">
           <span className="text-[17px] font-semibold">
