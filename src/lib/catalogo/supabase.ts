@@ -20,6 +20,7 @@ import {
   type FuenteCatalogo,
   type Producto,
 } from "@/types/producto";
+import { normalizarBusqueda } from "./busqueda";
 import { LIMITE_CATALOGO, esSlugValido } from "./filtros";
 
 const COLUMNAS =
@@ -109,7 +110,12 @@ export const supabase: FuenteCatalogo = {
       .select(COLUMNAS)
       .eq("activa", true);
 
-    if (f.busqueda) consulta = consulta.ilike("nombre", `%${escaparLike(f.busqueda)}%`);
+    // Sin acentos: se compara contra la columna generada nombre_busqueda con
+    // el texto del usuario normalizado de la misma forma.
+    if (f.busqueda) {
+      const texto = escaparLike(normalizarBusqueda(f.busqueda));
+      consulta = consulta.ilike("nombre_busqueda", `%${texto}%`);
+    }
     if (f.tipo) consulta = consulta.eq("tipo", f.tipo);
     if (f.estado) consulta = consulta.eq("estado", f.estado);
     if (f.idioma) consulta = consulta.eq("idioma", f.idioma);

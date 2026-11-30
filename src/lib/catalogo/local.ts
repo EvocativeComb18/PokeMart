@@ -4,6 +4,7 @@
 // cambie lo que ve el usuario.
 
 import type { Producto, FiltrosCatalogo, FuenteCatalogo } from "@/types/producto";
+import { normalizarBusqueda } from "./busqueda";
 import { PRODUCTOS_EJEMPLO } from "./ejemplo";
 import { PRODUCTOS_REALES } from "./reales";
 import { LIMITE_CATALOGO, esSlugValido } from "./filtros";
@@ -13,9 +14,9 @@ const activos = () => TODOS.filter((c) => c.activa);
 
 function cumple(c: Producto, f: FiltrosCatalogo): boolean {
   if (f.busqueda) {
-    // Sin distinguir mayúsculas (como ILIKE en Postgres).
-    const texto = f.busqueda.toLocaleLowerCase("es-MX");
-    if (!c.nombre.toLocaleLowerCase("es-MX").includes(texto)) return false;
+    // Sin acentos ni mayúsculas, igual que nombre_busqueda en Supabase.
+    const texto = normalizarBusqueda(f.busqueda);
+    if (!normalizarBusqueda(c.nombre).includes(texto)) return false;
   }
   if (f.tipo && c.tipo !== f.tipo) return false;
   if (f.estado && c.estado !== f.estado) return false;

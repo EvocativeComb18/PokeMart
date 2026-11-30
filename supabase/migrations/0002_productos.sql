@@ -22,6 +22,18 @@ create table public.productos (
 
   nombre          text not null check (length(trim(nombre)) between 1 and 120),
 
+  -- Nombre para buscar sin acentos ni mayúsculas ("Pokémon" -> "pokemon").
+  -- Columna generada: Postgres la calcula solo al insertar o editar; nadie la
+  -- escribe a mano. Sin extensiones (translate y lower vienen con Postgres).
+  -- ⚠️ Debe coincidir con normalizarBusqueda() en src/lib/catalogo/busqueda.ts.
+  nombre_busqueda text generated always as (
+                    translate(
+                      lower(nombre),
+                      'áàâäãåéèêëíìîïóòôöõúùûüñçýÁÀÂÄÃÅÉÈÊËÍÌÎÏÓÒÔÖÕÚÙÛÜÑÇÝ',
+                      'aaaaaaeeeeiiiiooooouuuuncyaaaaaaeeeeiiiiooooouuuuncy'
+                    )
+                  ) stored,
+
   -- Edición y rareza: texto libre por ahora (no hay lista cerrada).
   -- La rareza solo aplica a cartas sueltas (ver el CHECK de coherencia).
   edicion         text not null check (length(trim(edicion)) between 1 and 120),
