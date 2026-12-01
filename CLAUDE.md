@@ -17,7 +17,7 @@ Fuera de alcance: otros vendedores, comisiones, verificación de vendedores, pre
 
 ## Pendientes antes de lanzar
 - Cambiar la fuente de datos del catálogo de `local` a `supabase` en `src/lib/catalogo/index.ts`.
-- Los datos de ejemplo (`src/lib/catalogo/ejemplo.ts`) NUNCA deben salir a producción ni cargarse en Supabase. Hay un candado que da error si la fuente es `local` en la producción de Vercel (solo se activa con `VERCEL_ENV=production`, no en builds locales).
+- Los datos de ejemplo (`src/lib/catalogo/ejemplo.ts`) solo se cargan en el proyecto de desarrollo, marcados con [EJEMPLO], y se borran antes de producción. Hay un candado que da error si la fuente es `local` en la producción de Vercel (solo se activa con `VERCEL_ENV=production`, no en builds locales).
 - Confirmar con Javi el precio y el idioma de los productos reales (`reales.ts`, marcados con `// PRECIO PROVISIONAL` y `// IDIOMA POR CONFIRMAR`) antes de cargarlos por el panel o con un INSERT revisado.
 - Probar `supabase.ts` contra la base real después de correr `0002_productos.sql` y antes de dejar Supabase como fuente definitiva.
 - Paginación real: hoy el catálogo muestra máximo 48 productos; con más de 48, los demás no se ven.
