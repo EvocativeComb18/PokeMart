@@ -83,4 +83,7 @@ export type FuenteCatalogo = {
   listarProductos(filtros: FiltrosCatalogo): Promise<Producto[]>;
   obtenerProductoPorSlug(slug: string): Promise<Producto | null>;
   listarOpcionesFiltro(): Promise<OpcionesFiltro>;
+  // Para el carrito: los productos ACTIVOS con esos ids, leídos en el momento
+  // (sin caché). Los ids ya vienen validados como uuid.
+  obtenerProductosPorIds(ids: string[]): Promise<Producto[]>;
 };

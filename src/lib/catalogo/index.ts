@@ -44,5 +44,9 @@ export const obtenerProductoPorSlug = cache<FuenteCatalogo["obtenerProductoPorSl
 export const listarOpcionesFiltro: FuenteCatalogo["listarOpcionesFiltro"] = () =>
   fuenteActiva().listarOpcionesFiltro();
 
+// Sin cache() a propósito: el carrito siempre lee precio y stock actuales.
+export const obtenerProductosPorIds: FuenteCatalogo["obtenerProductosPorIds"] = (ids) =>
+  fuenteActiva().obtenerProductosPorIds(ids);
+
 export { LIMITE_CATALOGO, hayFiltrosActivos, leerFiltros } from "./filtros";
 export type { ParametrosURL } from "./filtros";

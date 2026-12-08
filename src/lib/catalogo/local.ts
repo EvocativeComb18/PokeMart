@@ -71,4 +71,9 @@ export const local: FuenteCatalogo = {
       ),
     };
   },
+
+  async obtenerProductosPorIds(ids) {
+    const buscados = new Set(ids);
+    return activos().filter((c) => buscados.has(c.id));
+  },
 };

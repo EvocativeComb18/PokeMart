@@ -44,7 +44,9 @@ type FilaProducto = {
   updated_at: string;
 };
 
-function clienteAnonimo() {
+// sinCache: cada consulta va a la base de datos en ese momento (precio y
+// stock actuales), sin reutilizar respuestas guardadas. Se usa en el carrito.
+function clienteAnonimo({ sinCache = false } = {}) {
   const { url, anonKey } = supabaseEnv();
   return createClient(url, anonKey, {
     auth: {
@@ -52,6 +54,12 @@ function clienteAnonimo() {
       autoRefreshToken: false,
       detectSessionInUrl: false,
     },
+    ...(sinCache && {
+      global: {
+        fetch: (entrada: RequestInfo | URL, opciones?: RequestInit) =>
+          fetch(entrada, { ...opciones, cache: "no-store" }),
+      },
+    }),
   });
 }
 
@@ -173,5 +181,17 @@ export const supabase: FuenteCatalogo = {
         (data ?? []).flatMap((d) => (d.rareza === null ? [] : [d.rareza])),
       ),
     };
+  },
+
+  async obtenerProductosPorIds(ids) {
+    if (ids.length === 0) return [];
+    const { data, error } = await clienteAnonimo({ sinCache: true })
+      .from("productos")
+      .select(COLUMNAS)
+      .in("id", ids)
+      .eq("activa", true)
+      .returns<FilaProducto[]>();
+    if (error) fallo("obtenerProductosPorIds", error);
+    return (data ?? []).map(aProducto).filter((c): c is Producto => c !== null);
   },
 };
