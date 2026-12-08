@@ -1,5 +1,6 @@
 // ⚠️ DATOS DE EJEMPLO: NO SON STOCK REAL. Solo para ver cómo se ve la tienda.
-// NUNCA deben salir a producción ni cargarse en Supabase.
+// Solo se cargan en el proyecto de DESARROLLO de Supabase, con la descripción
+// empezando en [EJEMPLO], y se borran antes de producción (ver CLAUDE.md).
 // El stock real está en reales.ts.
 //
 // Son 11 cartas sueltas inventadas: 10 activas (una agotada) y 1 inactiva,
