@@ -6,8 +6,7 @@ import "server-only";
 import { cache } from "react";
 import type { FuenteCatalogo } from "@/types/producto";
 import { local } from "./local";
-// Para usar Supabase: descomenta esta línea y cambia `fuente` abajo.
-// import { supabase } from "./supabase";
+import { supabase } from "./supabase";
 
 // ╔════════════════════════════════════════════════════════════════════════╗
 // ║  ⚠️  FUENTE DE DATOS DEL CATÁLOGO                                     ║
@@ -19,7 +18,7 @@ import { local } from "./local";
 // ║  ANTES DE LANZAR: cambiar a `supabase`. Ver CLAUDE.md,                 ║
 // ║  sección "Pendientes antes de lanzar".                                 ║
 // ╚════════════════════════════════════════════════════════════════════════╝
-const fuente: FuenteCatalogo = local;
+const fuente: FuenteCatalogo = supabase;
 
 // Candado: los datos de ejemplo nunca deben servirse en producción.
 // VERCEL_ENV vale "production" solo en el despliegue de producción de Vercel

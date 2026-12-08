@@ -13,13 +13,11 @@ Fuera de alcance: otros vendedores, comisiones, verificación de vendedores, pre
 ## Estado actual: Fase 1, cimientos
 - Paso 1 terminado: proyecto Next.js y home.
 - Paso 2 terminado: Supabase conectado, login y protección de /admin (solo admins, con `requireAdmin()` y la tabla `admins`).
-- Paso 3 en curso: catálogo público (/catalogo y /catalogo/[slug]) con filtros, búsqueda sin acentos y orden. Maneja dos tipos de producto: carta suelta y producto sellado. Usa la fuente `local`: el stock real (`reales.ts`, con precio e idioma provisionales) más datos de ejemplo (`ejemplo.ts`). La migración `0002_productos.sql` está escrita, pero falta revisarla y correrla en el proyecto de desarrollo.
+- Paso 3 terminado: catálogo público (/catalogo y /catalogo/[slug]) con filtros, búsqueda sin acentos y orden. Maneja dos tipos de producto: carta suelta y producto sellado. Lee de Supabase (`public.productos`, migración `0002_productos.sql` ya corrida en desarrollo). En desarrollo la tabla tiene los 4 productos reales (precio e idioma provisionales) y 11 ejemplos marcados con [EJEMPLO]. Probado con la llave pública: no ve inactivos y no puede insertar, editar ni borrar.
 
 ## Pendientes antes de lanzar
-- Cambiar la fuente de datos del catálogo de `local` a `supabase` en `src/lib/catalogo/index.ts`.
-- Los datos de ejemplo (`src/lib/catalogo/ejemplo.ts`) solo se cargan en el proyecto de desarrollo, marcados con [EJEMPLO], y se borran antes de producción. Hay un candado que da error si la fuente es `local` en la producción de Vercel (solo se activa con `VERCEL_ENV=production`, no en builds locales).
-- Confirmar con Javi el precio y el idioma de los productos reales (`reales.ts`, marcados con `// PRECIO PROVISIONAL` y `// IDIOMA POR CONFIRMAR`) antes de cargarlos por el panel o con un INSERT revisado.
-- Probar `supabase.ts` contra la base real después de correr `0002_productos.sql` y antes de dejar Supabase como fuente definitiva.
+- Los datos de ejemplo (`src/lib/catalogo/ejemplo.ts`) solo se cargan en el proyecto de desarrollo, marcados con [EJEMPLO], y se borran antes de producción (`delete from public.productos where descripcion like '[EJEMPLO]%';`). Nunca correr el INSERT de ejemplos en el proyecto de producción. Hay un candado que da error si la fuente es `local` en la producción de Vercel (solo se activa con `VERCEL_ENV=production`, no en builds locales).
+- Confirmar con Javi el precio y el idioma de los productos reales (`reales.ts`, marcados con `// PRECIO PROVISIONAL` y `// IDIOMA POR CONFIRMAR`) En desarrollo ya están cargados con esos valores provisionales; corregirlos ahí y confirmarlos antes de cargarlos en producción.
 - Paginación real: hoy el catálogo muestra máximo 48 productos; con más de 48, los demás no se ven.
 - Fotos: hoy solo se aceptan rutas locales en `public/productos/`. Cuando se conecte Supabase Storage, configurar `images.remotePatterns` en `next.config.ts` y aceptar esas URLs en `ProductoImagen`.
 - Cuando existan pedidos: ocultar productos con `activa = false` en lugar de borrarlos, para no romper el historial de pedidos.
