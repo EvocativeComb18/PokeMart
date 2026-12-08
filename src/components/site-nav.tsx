@@ -1,9 +1,10 @@
 import Link from "next/link";
+import { IconoCarrito } from "./carrito/icono-carrito";
 import { CONTENEDOR } from "./contenedor";
 
 // Barra de navegación compartida. `actual` marca la sección donde está el
 // usuario (para lectores de pantalla y estilo).
-export function SiteNav({ actual }: { actual?: "catalogo" }) {
+export function SiteNav({ actual }: { actual?: "catalogo" | "carrito" }) {
   return (
     <nav
       aria-label="Principal"
@@ -12,7 +13,7 @@ export function SiteNav({ actual }: { actual?: "catalogo" }) {
       <Link href="/" className="text-[19px] font-semibold tracking-[-0.02em]">
         Holo
       </Link>
-      <div className="flex items-center gap-6 text-[13px]">
+      <div className="flex items-center gap-4 text-[13px] sm:gap-6">
         <Link
           href="/catalogo"
           aria-current={actual === "catalogo" ? "page" : undefined}
@@ -23,6 +24,7 @@ export function SiteNav({ actual }: { actual?: "catalogo" }) {
         <Link href="/#por-que" className="text-[#c7c7cc] hover:text-white">
           Por qué Holo
         </Link>
+        <IconoCarrito actual={actual === "carrito"} />
       </div>
     </nav>
   );
