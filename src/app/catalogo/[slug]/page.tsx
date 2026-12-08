@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
+import { BotonAgregar } from "@/components/carrito/boton-agregar";
 import { ProductoImagen } from "@/components/producto-imagen";
 import { Disponibilidad } from "@/components/catalogo/disponibilidad";
 import { CONTENEDOR } from "@/components/contenedor";
@@ -88,6 +89,8 @@ async function Detalle({ params }: { params: Promise<{ slug: string }> }) {
           </span>
           <Disponibilidad cantidad={producto.cantidad} />
         </div>
+
+        <BotonAgregar id={producto.id} stock={producto.cantidad} />
 
         <dl className="mt-8 grid grid-cols-2 gap-x-6 gap-y-4 rounded-[22px] bg-surface p-6 text-[15px]">
           {producto.tipo === "producto_sellado" ? (
