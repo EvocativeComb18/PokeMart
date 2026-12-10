@@ -100,6 +100,8 @@ export type PedidoPublico = {
   totalCentavos: number;
   venceEn: string;
   mpPreferenciaId: string | null;
+  // Último estado del pago visto en Mercado Pago (pending, rejected...).
+  mpEstado: string | null;
   items: ItemPedido[];
 };
 
@@ -112,6 +114,7 @@ type FilaPedido = {
   total_centavos: number;
   vence_en: string;
   mp_preferencia_id: string | null;
+  mp_estado: string | null;
   pedido_items: {
     slug: string;
     nombre: string;
@@ -126,7 +129,7 @@ export async function obtenerPedidoPublico(pedidoId: string): Promise<PedidoPubl
   const { data, error } = await clienteServicio()
     .from("pedidos")
     .select(
-      "id, numero, estado, subtotal_centavos, envio_centavos, total_centavos, vence_en, mp_preferencia_id, pedido_items (slug, nombre, tipo, cantidad, precio_unitario_centavos, subtotal_centavos)",
+      "id, numero, estado, subtotal_centavos, envio_centavos, total_centavos, vence_en, mp_preferencia_id, mp_estado, pedido_items (slug, nombre, tipo, cantidad, precio_unitario_centavos, subtotal_centavos)",
     )
     .eq("id", pedidoId)
     .returns<FilaPedido[]>()
@@ -147,6 +150,7 @@ export async function obtenerPedidoPublico(pedidoId: string): Promise<PedidoPubl
     totalCentavos: data.total_centavos,
     venceEn: data.vence_en,
     mpPreferenciaId: data.mp_preferencia_id,
+    mpEstado: data.mp_estado,
     items: [...data.pedido_items]
       .sort((a, b) => a.nombre.localeCompare(b.nombre, "es-MX"))
       .map((i) => ({
