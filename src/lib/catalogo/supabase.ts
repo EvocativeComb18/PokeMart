@@ -20,6 +20,7 @@ import {
   type FuenteCatalogo,
   type Producto,
 } from "@/types/producto";
+import { registrarError } from "@/lib/registro";
 import { normalizarBusqueda } from "./busqueda";
 import { LIMITE_CATALOGO, esSlugValido } from "./filtros";
 
@@ -104,10 +105,10 @@ function escaparLike(texto: string): string {
   return texto.replace(/[\\%_,]/g, (c) => `\\${c}`);
 }
 
-// Errores: se registran en el servidor con detalle y se lanza un mensaje
-// genérico (no se muestran detalles de la base de datos al visitante).
+// Errores: se registra solo el código (nunca el objeto completo) y se lanza
+// un mensaje genérico (no se muestran detalles de la base al visitante).
 function fallo(operacion: string, error: unknown): never {
-  console.error(`[catalogo/supabase] ${operacion}:`, error);
+  registrarError(`catalogo/supabase/${operacion}`, error);
   throw new Error("No se pudo cargar el catálogo.");
 }
 

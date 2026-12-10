@@ -10,12 +10,13 @@
 // - Pendiente antes de lanzar: límite de peticiones (ver CLAUDE.md).
 
 import { cotizar, type Cotizacion } from "@/lib/carrito/cotizar";
+import { registrarError } from "@/lib/registro";
 
 export async function cotizarCarrito(entrada: unknown): Promise<Cotizacion> {
   try {
     return await cotizar(entrada);
   } catch (error) {
-    console.error("[carrito/acciones] error inesperado:", error);
+    registrarError("carrito/acciones", error);
     return {
       ok: false,
       error: "No pudimos actualizar tu carrito. Intenta de nuevo en un momento.",

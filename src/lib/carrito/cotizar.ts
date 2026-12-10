@@ -7,11 +7,12 @@ import "server-only";
 // - Sin caché: cada cotización vuelve a leer los productos.
 // - La cotización es informativa. El stock se verifica de forma atómica, y el
 //   precio y el envío se recalculan y se guardan, al crear el pedido (paso de pagos).
-// - Los errores se registran aquí con detalle; al navegador solo llega un
+// - Los errores se registran solo con su código; al navegador solo llega un
 //   mensaje genérico.
 
 import { obtenerProductosPorIds } from "@/lib/catalogo";
 import { costoEnvioCentavos } from "@/lib/envio";
+import { registrarError } from "@/lib/registro";
 import type { Producto, Tipo } from "@/types/producto";
 import { MAX_CANTIDAD_POR_PRODUCTO, type LineaCarrito } from "./reglas";
 import { validarCarrito } from "./validar";
@@ -81,7 +82,7 @@ export async function cotizar(entrada: unknown): Promise<Cotizacion> {
   try {
     productos = await obtenerProductosPorIds(validado.lineas.map((l) => l.id));
   } catch (error) {
-    console.error("[carrito/cotizar] no se pudieron leer los productos:", error);
+    registrarError("carrito/cotizar/productos", error);
     return { ok: false, error: ERROR_GENERICO };
   }
   const porId = new Map(productos.map((p) => [p.id.toLowerCase(), p]));
@@ -130,7 +131,7 @@ export async function cotizar(entrada: unknown): Promise<Cotizacion> {
 
   // Defensa: los montos siempre deben ser enteros seguros.
   if (!Number.isSafeInteger(totalCentavos)) {
-    console.error("[carrito/cotizar] total fuera de rango:", totalCentavos);
+    registrarError("carrito/cotizar/total_fuera_de_rango");
     return { ok: false, error: ERROR_GENERICO };
   }
 
