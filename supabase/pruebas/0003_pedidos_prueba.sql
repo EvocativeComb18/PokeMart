@@ -8,12 +8,14 @@
 --
 -- Cómo correrlo: SOLO en el proyecto de DESARROLLO, en el SQL Editor, con el
 -- rol postgres (el de siempre), después de correr 0003_pedidos.sql.
--- Requiere los ejemplos pikachu-151 (stock >= 4) y lugia-v-silver-tempest.
+-- Requiere los ejemplos pikachu-151 (stock >= 4), lugia-v-silver-tempest
+-- (stock de 1 a 9) y bulbasaur-151.
 --
 -- Resultado esperado: un "ERROR" cuyo texto empieza con
 -- "RESULTADO DE LAS PRUEBAS" y donde todas las líneas dicen OK.
--- Las pruebas 14 (marcadas [0004]) requieren 0004_confirmar_pago_reversos.sql:
--- antes de correr esa migración salen FALLA, y es lo esperado.
+-- Las pruebas 14 (marcadas [0004]) requieren 0004_confirmar_pago_reversos.sql.
+-- Antes de correr esa migración el script se detiene con un error en la 14a
+-- (no existe registrar_orden), y es lo esperado: todo se deshace igual.
 
 begin;
 
@@ -34,6 +36,12 @@ declare
   v_n integer;
   v_pagado_en timestamptz;
   v_ctid text;
+  v_p6 uuid;
+  v_p7 uuid;
+  v_total6 integer;
+  v_ok boolean;
+  v_res2 text;
+  v_bulba uuid;
   v_c1 jsonb := jsonb_build_object(
     'nombre', 'Prueba Uno', 'email', 'Prueba.Uno@Example.com', 'telefono', '5500000001',
     'calle_numero', 'Calle 1 #2', 'colonia', 'Centro', 'codigo_postal', '01000',
@@ -43,19 +51,26 @@ declare
   v_c3 jsonb;
   v_c4 jsonb;
   v_c5 jsonb;
+  v_c6 jsonb;
+  v_c7 jsonb;
 begin
   v_c2 := v_c1 || jsonb_build_object('email', 'prueba.dos@example.com', 'telefono', '5500000002');
   v_c3 := v_c1 || jsonb_build_object('email', 'prueba.tres@example.com', 'telefono', '5500000003');
   v_c4 := v_c1 || jsonb_build_object('email', 'prueba.cuatro@example.com', 'telefono', '5500000004');
   -- Mismo teléfono que c4, otro correo (para el límite por teléfono).
   v_c5 := v_c1 || jsonb_build_object('email', 'prueba.cinco@example.com', 'telefono', '5500000004');
+  v_c6 := v_c1 || jsonb_build_object('email', 'prueba.seis@example.com', 'telefono', '5500000006');
+  v_c7 := v_c1 || jsonb_build_object('email', 'prueba.siete@example.com', 'telefono', '5500000007');
 
   select id, cantidad, precio_centavos into v_pika, v_stock_pika, v_precio_pika
   from public.productos where slug = 'pikachu-151';
   select id, cantidad into v_lugia, v_stock_lugia
   from public.productos where slug = 'lugia-v-silver-tempest';
-  if v_pika is null or v_lugia is null or v_stock_pika < 4 or v_stock_lugia > 9 then
-    raise exception 'Faltan los ejemplos pikachu-151 (stock >= 4) o lugia-v-silver-tempest';
+  select id into v_bulba
+  from public.productos where slug = 'bulbasaur-151' and cantidad >= 1;
+  if v_pika is null or v_lugia is null or v_bulba is null
+     or v_stock_pika < 4 or v_stock_lugia not between 1 and 9 then
+    raise exception 'Faltan los ejemplos pikachu-151 (stock >= 4), lugia-v-silver-tempest (stock 1 a 9) o bulbasaur-151';
   end if;
 
   -- 1. Crear pedido: descuenta stock, total = precio de la base x 2 + envío,
@@ -217,42 +232,84 @@ begin
              then 'OK   ' else 'FALLA' end
          || ' 12. pago después de vencer: reaparta stock y marca pagado (' || v_res || ')' || E'\n';
 
-  -- 14. Pagos revertidos (REQUIEREN 0004_confirmar_pago_reversos.sql; antes
-  --     de correr la 0004 estas líneas salen FALLA, y es lo esperado).
-  -- 14a. El mismo pago que confirmó el pedido llega como reembolsado.
-  v_res := public.confirmar_pago(v_p1, '900000004', 'refunded', v_total, 'MXN');
-  r := r || case when v_res = 'pago_revertido'
-                  and (select estado from public.pedidos where id = v_p1) = 'pagado'
-                  and (select mp_estado from public.pedidos where id = v_p1) = 'refunded'
-                  and (select requiere_revision from public.pedidos where id = v_p1)
-                  and (select motivo_revision from public.pedidos where id = v_p1)
-                      = 'pago_revertido: refunded pago 900000004'
+  -- 14. Orders y reversos (REQUIEREN 0004_confirmar_pago_reversos.sql; antes
+  --     de correr la 0004 estas líneas salen FALLA o con error, y es lo esperado).
+  -- 14a. Ids con letras: registrar la orden y confirmar con ese id.
+  v_p6 := public.crear_pedido(jsonb_build_array(jsonb_build_object('id', v_lugia, 'cantidad', 1)), v_c6, 15000, 30);
+  select total_centavos into v_total6 from public.pedidos where id = v_p6;
+  v_ok := public.registrar_orden(v_p6, 'ORD01PRUEBA0001');
+  v_res := public.confirmar_pago(v_p6, 'ORD01PRUEBA0001', 'approved', v_total6, 'MXN');
+  r := r || case when v_ok and v_res = 'pagado'
+                  and (select mp_orden_id from public.pedidos where id = v_p6) = 'ORD01PRUEBA0001'
+                  and (select mp_pago_id from public.pedidos where id = v_p6) = 'ORD01PRUEBA0001'
              then 'OK   ' else 'FALLA' end
-         || ' 14a. [0004] pago reembolsado: a revisión sin cambiar el estado (' || v_res || ')' || E'\n';
-  -- 14b. El mismo aviso otra vez: no vuelve a escribir la fila (ctid no cambia).
-  select ctid::text into v_ctid from public.pedidos where id = v_p1;
-  v_res := public.confirmar_pago(v_p1, '900000004', 'refunded', v_total, 'MXN');
-  r := r || case when v_res = 'pago_revertido'
-                  and (select ctid::text from public.pedidos where id = v_p1) = v_ctid
+         || ' 14a. [0004] orden con id alfanumérico: registrada y pagada (' || v_res || ')' || E'\n';
+
+  -- 14b. registrar_orden no se puede repetir ni acepta ids con caracteres raros.
+  v_n := 0;
+  if not public.registrar_orden(v_p6, 'ORD01OTRA') then v_n := v_n + 1; end if;
+  begin
+    perform public.registrar_orden(v_p6, 'ORD 01;--');
+  exception when raise_exception then if sqlerrm = 'datos_invalidos' then v_n := v_n + 1; end if;
+  end;
+  r := r || case when v_n = 2 then 'OK   ' else 'FALLA' end
+         || ' 14b. [0004] registrar_orden: una sola vez y solo ids válidos' || E'\n';
+
+  -- 14c. Otra orden distinta a la registrada: no se toca nada.
+  select ctid::text into v_ctid from public.pedidos where id = v_p6;
+  v_res := public.confirmar_pago(v_p6, 'ORD01OTRA', 'approved', v_total6, 'MXN');
+  r := r || case when v_res = 'orden_distinta'
+                  and (select ctid::text from public.pedidos where id = v_p6) = v_ctid
              then 'OK   ' else 'FALLA' end
-         || ' 14b. [0004] reembolso repetido: idempotente (' || v_res || ')' || E'\n';
-  -- 14c. Después llega un contracargo del mismo pago: se actualiza el motivo.
-  v_res := public.confirmar_pago(v_p1, '900000004', 'charged_back', v_total, 'MXN');
+         || ' 14c. [0004] orden distinta a la registrada: no confirma nada (' || v_res || ')' || E'\n';
+
+  -- 14d. El mismo cobro llega reembolsado: a revisión sin cambiar el estado.
+  v_res := public.confirmar_pago(v_p6, 'ORD01PRUEBA0001', 'refunded', v_total6, 'MXN');
   r := r || case when v_res = 'pago_revertido'
-                  and (select estado from public.pedidos where id = v_p1) = 'pagado'
-                  and (select mp_estado from public.pedidos where id = v_p1) = 'charged_back'
-                  and (select motivo_revision from public.pedidos where id = v_p1)
-                      = 'pago_revertido: charged_back pago 900000004'
+                  and (select estado from public.pedidos where id = v_p6) = 'pagado'
+                  and (select mp_estado from public.pedidos where id = v_p6) = 'refunded'
+                  and (select requiere_revision from public.pedidos where id = v_p6)
+                  and (select motivo_revision from public.pedidos where id = v_p6) = 'pago_revertido: refunded'
              then 'OK   ' else 'FALLA' end
-         || ' 14c. [0004] contracargo: a revisión con el estado nuevo (' || v_res || ')' || E'\n';
-  -- 14d. Un reembolso de un pago que NO confirmó el pedido no lo marca.
-  v_res := public.confirmar_pago(v_p4b, '900000007', 'refunded',
-    (select total_centavos from public.pedidos where id = v_p4b), 'MXN');
+         || ' 14d. [0004] reembolso: a revisión sin cambiar el estado (' || v_res || ')' || E'\n';
+
+  -- 14e. El mismo aviso otra vez: no vuelve a escribir la fila (ctid no cambia).
+  select ctid::text into v_ctid from public.pedidos where id = v_p6;
+  v_res := public.confirmar_pago(v_p6, 'ORD01PRUEBA0001', 'refunded', v_total6, 'MXN');
+  r := r || case when v_res = 'pago_revertido'
+                  and (select ctid::text from public.pedidos where id = v_p6) = v_ctid
+             then 'OK   ' else 'FALLA' end
+         || ' 14e. [0004] reembolso repetido: idempotente (' || v_res || ')' || E'\n';
+
+  -- 14f. Reembolso parcial y contracargo: se actualiza el motivo.
+  v_res := public.confirmar_pago(v_p6, 'ORD01PRUEBA0001', 'partially_refunded', v_total6, 'MXN');
+  v_res2 := public.confirmar_pago(v_p6, 'ORD01PRUEBA0001', 'charged_back', v_total6, 'MXN');
+  r := r || case when v_res = 'pago_revertido' and v_res2 = 'pago_revertido'
+                  and (select estado from public.pedidos where id = v_p6) = 'pagado'
+                  and (select mp_estado from public.pedidos where id = v_p6) = 'charged_back'
+                  and (select motivo_revision from public.pedidos where id = v_p6) = 'pago_revertido: charged_back'
+             then 'OK   ' else 'FALLA' end
+         || ' 14f. [0004] reembolso parcial y contracargo: a revisión con el estado nuevo' || E'\n';
+
+  -- 14g. Aprobado pero SIN moneda: no marca pagado, va a revisión.
+  v_p7 := public.crear_pedido(jsonb_build_array(jsonb_build_object('id', v_bulba, 'cantidad', 1)), v_c7, 15000, 30);
+  perform public.registrar_orden(v_p7, 'ORD01PRUEBA0002');
+  v_res := public.confirmar_pago(v_p7, 'ORD01PRUEBA0002', 'approved',
+    (select total_centavos from public.pedidos where id = v_p7), null);
+  r := r || case when v_res = 'monto_distinto'
+                  and (select estado from public.pedidos where id = v_p7) = 'pendiente_pago'
+                  and (select requiere_revision from public.pedidos where id = v_p7)
+             then 'OK   ' else 'FALLA' end
+         || ' 14g. [0004] aprobado sin moneda: no marca pagado, a revisión (' || v_res || ')' || E'\n';
+
+  -- 14h. Un reembolso de un cobro que NO confirmó el pedido no lo marca.
+  v_res := public.confirmar_pago(v_p7, 'ORD01PRUEBA0002', 'refunded',
+    (select total_centavos from public.pedidos where id = v_p7), 'MXN');
   r := r || case when v_res = 'no_aprobado'
-                  and (select estado from public.pedidos where id = v_p4b) = 'pendiente_pago'
-                  and not (select requiere_revision from public.pedidos where id = v_p4b)
+                  and (select estado from public.pedidos where id = v_p7) = 'pendiente_pago'
+                  and (select motivo_revision from public.pedidos where id = v_p7) not like 'pago_revertido%'
              then 'OK   ' else 'FALLA' end
-         || ' 14d. [0004] reembolso de otro pago: no marca revisión (' || v_res || ')' || E'\n';
+         || ' 14h. [0004] reembolso de un cobro que no confirmó el pedido: no lo marca revertido (' || v_res || ')' || E'\n';
 
   -- 13. Permisos.
   -- 13a. anon no puede crear pedidos.
