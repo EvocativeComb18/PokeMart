@@ -12,6 +12,8 @@
 --
 -- Resultado esperado: un "ERROR" cuyo texto empieza con
 -- "RESULTADO DE LAS PRUEBAS" y donde todas las líneas dicen OK.
+-- Las pruebas 14 (marcadas [0004]) requieren 0004_confirmar_pago_reversos.sql:
+-- antes de correr esa migración salen FALLA, y es lo esperado.
 
 begin;
 
@@ -31,6 +33,7 @@ declare
   v_res text;
   v_n integer;
   v_pagado_en timestamptz;
+  v_ctid text;
   v_c1 jsonb := jsonb_build_object(
     'nombre', 'Prueba Uno', 'email', 'Prueba.Uno@Example.com', 'telefono', '5500000001',
     'calle_numero', 'Calle 1 #2', 'colonia', 'Centro', 'codigo_postal', '01000',
@@ -213,6 +216,43 @@ begin
                   and (select cantidad from public.productos where id = v_pika) = v_stock_pika - 4
              then 'OK   ' else 'FALLA' end
          || ' 12. pago después de vencer: reaparta stock y marca pagado (' || v_res || ')' || E'\n';
+
+  -- 14. Pagos revertidos (REQUIEREN 0004_confirmar_pago_reversos.sql; antes
+  --     de correr la 0004 estas líneas salen FALLA, y es lo esperado).
+  -- 14a. El mismo pago que confirmó el pedido llega como reembolsado.
+  v_res := public.confirmar_pago(v_p1, '900000004', 'refunded', v_total, 'MXN');
+  r := r || case when v_res = 'pago_revertido'
+                  and (select estado from public.pedidos where id = v_p1) = 'pagado'
+                  and (select mp_estado from public.pedidos where id = v_p1) = 'refunded'
+                  and (select requiere_revision from public.pedidos where id = v_p1)
+                  and (select motivo_revision from public.pedidos where id = v_p1)
+                      = 'pago_revertido: refunded pago 900000004'
+             then 'OK   ' else 'FALLA' end
+         || ' 14a. [0004] pago reembolsado: a revisión sin cambiar el estado (' || v_res || ')' || E'\n';
+  -- 14b. El mismo aviso otra vez: no vuelve a escribir la fila (ctid no cambia).
+  select ctid::text into v_ctid from public.pedidos where id = v_p1;
+  v_res := public.confirmar_pago(v_p1, '900000004', 'refunded', v_total, 'MXN');
+  r := r || case when v_res = 'pago_revertido'
+                  and (select ctid::text from public.pedidos where id = v_p1) = v_ctid
+             then 'OK   ' else 'FALLA' end
+         || ' 14b. [0004] reembolso repetido: idempotente (' || v_res || ')' || E'\n';
+  -- 14c. Después llega un contracargo del mismo pago: se actualiza el motivo.
+  v_res := public.confirmar_pago(v_p1, '900000004', 'charged_back', v_total, 'MXN');
+  r := r || case when v_res = 'pago_revertido'
+                  and (select estado from public.pedidos where id = v_p1) = 'pagado'
+                  and (select mp_estado from public.pedidos where id = v_p1) = 'charged_back'
+                  and (select motivo_revision from public.pedidos where id = v_p1)
+                      = 'pago_revertido: charged_back pago 900000004'
+             then 'OK   ' else 'FALLA' end
+         || ' 14c. [0004] contracargo: a revisión con el estado nuevo (' || v_res || ')' || E'\n';
+  -- 14d. Un reembolso de un pago que NO confirmó el pedido no lo marca.
+  v_res := public.confirmar_pago(v_p4b, '900000007', 'refunded',
+    (select total_centavos from public.pedidos where id = v_p4b), 'MXN');
+  r := r || case when v_res = 'no_aprobado'
+                  and (select estado from public.pedidos where id = v_p4b) = 'pendiente_pago'
+                  and not (select requiere_revision from public.pedidos where id = v_p4b)
+             then 'OK   ' else 'FALLA' end
+         || ' 14d. [0004] reembolso de otro pago: no marca revisión (' || v_res || ')' || E'\n';
 
   -- 13. Permisos.
   -- 13a. anon no puede crear pedidos.
