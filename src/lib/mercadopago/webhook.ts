@@ -4,28 +4,34 @@ import "server-only";
 //
 // 1. Verifica la firma x-signature con MERCADOPAGO_WEBHOOK_SECRET.
 //    Sin firma válida: 401 y no se hace nada.
-// 2. Solo atiende avisos de tipo "payment"; los demás se ignoran con 200.
-// 3. No confía en el contenido del aviso: procesarPago CONSULTA el pago en la
-//    API de Mercado Pago y confirmar_pago (en la base) revisa estado, moneda
-//    y monto. Un aviso repetido no cambia nada dos veces (idempotente).
+// 2. Solo atiende avisos de tipo "order" (Checkout Pro vía Orders); los demás
+//    se ignoran con 200. No importa la acción (order.processed, reembolsos,
+//    contracargos...): siempre se consulta el estado actual de la orden.
+// 3. No confía en el contenido del aviso: procesarOrden CONSULTA la orden en
+//    la API de Mercado Pago y confirmar_pago (en la base) revisa estado,
+//    moneda y monto. Un aviso repetido no cambia nada dos veces (idempotente).
 // 4. Si la API de Mercado Pago o la base fallan: 500, para que Mercado Pago
 //    reintente más tarde.
 //
-// Registros: solo resultado, código de error e ids (pago). Nunca la firma,
+// La URL de este webhook se configura en el panel de Mercado Pago (Webhooks,
+// evento "Order (Mercado Pago)"); la orden no lleva una URL propia.
+//
+// Registros: solo resultado, código de error e ids (orden). Nunca la firma,
 // el secreto, el cuerpo del aviso ni datos personales.
 
 import { registrarError, registrarInfo } from "@/lib/registro";
+import { ID_MP } from "./api";
 import { verificarFirma } from "./firma";
-import { procesarPago } from "./procesar-pago";
+import { procesarOrden } from "./procesar-orden";
 
 export type DependenciasWebhook = {
   secreto: () => string | undefined;
-  procesarPago: (pagoId: string) => Promise<unknown>;
+  procesarOrden: (ordenId: string) => Promise<unknown>;
 };
 
 const reales: DependenciasWebhook = {
   secreto: () => process.env.MERCADOPAGO_WEBHOOK_SECRET,
-  procesarPago: (pagoId) => procesarPago(pagoId),
+  procesarOrden: (ordenId) => procesarOrden(ordenId),
 };
 
 // Los avisos son pequeños; algo mucho más grande no es de Mercado Pago.
@@ -43,7 +49,7 @@ export async function manejarAviso(
   if (largo > MAX_CUERPO) return respuesta(413);
 
   const url = new URL(request.url);
-  // data.id va en la URL; es el que entra en la firma.
+  // data.id va en la URL (por ejemplo "ORD01..."); es el que entra en la firma.
   const dataId = url.searchParams.get("data.id");
   let tipo = url.searchParams.get("type");
 
@@ -76,15 +82,15 @@ export async function manejarAviso(
     return respuesta(401);
   }
 
-  if (tipo !== "payment" || !dataId || !/^\d{1,20}$/.test(dataId)) {
+  if (tipo !== "order" || !dataId || !ID_MP.test(dataId)) {
     registrarInfo("webhook", { resultado: "ignorado", tipo: tipo?.slice(0, 40) ?? "ninguno" });
     return respuesta(200);
   }
 
   try {
-    await deps.procesarPago(dataId);
+    await deps.procesarOrden(dataId);
   } catch (error) {
-    registrarError("webhook/procesar", error, { pago: dataId });
+    registrarError("webhook/procesar", error, { orden: dataId });
     return respuesta(500);
   }
   return respuesta(200);

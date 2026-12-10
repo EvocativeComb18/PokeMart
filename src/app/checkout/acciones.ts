@@ -1,25 +1,25 @@
 "use server";
 
 // Server Action del checkout: valida, crea el pedido (descontando stock de
-// forma atómica en la base), crea la preferencia de Mercado Pago y redirige
-// al checkout de Mercado Pago.
+// forma atómica en la base), crea la orden de Mercado Pago (Checkout Pro vía
+// Orders) y redirige a su checkout_url.
 //
 // ⚠️ Cualquiera puede llamarla con un POST armado a mano. Por eso:
 // - El precio, el envío y el total NUNCA salen del navegador: crear_pedido
-//   los toma de la base y la preferencia se arma con el pedido ya guardado.
+//   los toma de la base y la orden se arma con el pedido ya guardado.
 // - La entrada se valida a mano y la base la vuelve a revisar.
 // - Límite en la base: 2 pedidos sin pagar por correo y por teléfono.
 // - Pendiente antes de lanzar: límite de peticiones por IP (ver CLAUDE.md).
 // - Los errores se registran solo con su código y el id del pedido.
 
 import { redirect } from "next/navigation";
-import { crearPreferencia, type ItemPreferencia } from "@/lib/mercadopago/api";
+import { crearOrden, type ItemOrden } from "@/lib/mercadopago/api";
 import {
   cancelarPedidoPendiente,
   crearPedido,
   liberarPedidosVencidos,
   obtenerPedidoPublico,
-  registrarPreferencia,
+  registrarOrden,
 } from "@/lib/pedidos/pedidos";
 import {
   CAMPOS,
@@ -95,34 +95,39 @@ export async function crearPedidoYPagar(
       const pedido = await obtenerPedidoPublico(pedidoId);
       if (!pedido) throw new Error("pedido_no_encontrado");
 
-      // La preferencia se arma con el pedido GUARDADO (precios congelados).
-      const items: ItemPreferencia[] = pedido.items.map((i) => ({
-        id: i.slug,
+      // La orden se arma con el pedido GUARDADO (precios congelados).
+      const items: ItemOrden[] = pedido.items.map((i) => ({
+        codigo: i.slug,
         titulo: i.nombre,
         cantidad: i.cantidad,
         precioUnitarioCentavos: i.precioUnitarioCentavos,
       }));
       if (pedido.envioCentavos > 0) {
         items.push({
-          id: "envio",
+          codigo: "envio",
           titulo: "Envío",
           cantidad: 1,
           precioUnitarioCentavos: pedido.envioCentavos,
         });
       }
 
-      const preferencia = await crearPreferencia({
+      const orden = await crearOrden({
         pedidoId,
         numero: pedido.numero,
         items,
-        venceEn: new Date(pedido.venceEn),
+        totalCentavos: pedido.totalCentavos,
+        // Obligatorio en Orders. Es el correo que la persona escribió.
+        emailComprador: validado.contacto.email,
       });
-      if (!(await registrarPreferencia(pedidoId, preferencia.id))) {
-        throw new Error("preferencia_no_registrada");
+      // 409 (llave de idempotencia repetida) u otro error: error controlado.
+      // Se cancela el pedido y se devuelve el stock; no queda nada apartado.
+      if (!orden.ok) throw new Error(`orden_${orden.motivo}`);
+      if (!(await registrarOrden(pedidoId, orden.ordenId))) {
+        throw new Error("orden_no_registrada");
       }
-      destino = preferencia.initPoint;
+      destino = orden.checkoutUrl;
     } catch (error) {
-      registrarError("checkout/preferencia", error, { pedido: pedidoId });
+      registrarError("checkout/orden", error, { pedido: pedidoId });
       await cancelarPedidoPendiente(pedidoId);
       return { intento, error: MENSAJES.mercadopago, valores };
     }

@@ -4,7 +4,9 @@ import { Suspense, type ReactNode } from "react";
 import { VaciarCarrito } from "@/components/checkout/vaciar-carrito";
 import { CONTENEDOR } from "@/components/contenedor";
 import { formatoMXN } from "@/lib/dinero";
-import { procesarPago, type ResultadoProceso } from "@/lib/mercadopago/procesar-pago";
+import { esUuid } from "@/lib/carrito/reglas";
+import { ID_MP } from "@/lib/mercadopago/api";
+import { procesarOrden, type ResultadoProceso } from "@/lib/mercadopago/procesar-orden";
 import { obtenerPedidoPublico, type PedidoPublico } from "@/lib/pedidos/pedidos";
 
 export const metadata: Metadata = {
@@ -12,15 +14,18 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-// Página a la que Mercado Pago regresa a la persona (back_urls).
+// Página a la que Mercado Pago regresa a la persona (config.online de la orden).
 //
-// NO se confía en la URL: parámetros como status=approved se ignoran.
-// - Con payment_id, el servidor consulta ESE pago en la API de Mercado Pago y
-//   localiza el pedido por el external_reference DEL PAGO (procesarPago).
-// - Si la URL trae otro external_reference, no coincide y no se confirma nada.
-// - El detalle del pedido (productos y total, nunca datos personales) solo se
-//   muestra si el preference_id de la URL es el del pedido; así nadie ve
-//   pedidos ajenos probando números de pago.
+// NO se confía en la URL para decidir nada: status=approved y demás
+// parámetros se ignoran. La URL solo dice QUÉ revisar:
+// - order_id (si Mercado Pago lo manda): esa orden se consulta en la API.
+// - pedido (lo ponemos nosotros en las URLs de regreso): si no hay order_id,
+//   se lee de la BASE la orden registrada para ese pedido y se consulta.
+// En los dos casos el pedido se localiza por el external_reference DE LA
+// ORDEN CONSULTADA, y si no coincide con el pedido o el external_reference
+// de la URL, no se confirma nada.
+// El detalle (productos y total, nunca datos personales) solo se muestra si
+// la URL trae el uuid de ese mismo pedido (imposible de adivinar).
 export default function ResultadoPage({ searchParams }: PageProps<"/checkout/resultado">) {
   return (
     <div className={`pt-8 pb-20 ${CONTENEDOR}`}>
@@ -47,34 +52,47 @@ async function Resultado({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const parametros = await searchParams;
-  const pagoId = uno(parametros.payment_id) ?? uno(parametros.collection_id);
-  const referenciaUrl = uno(parametros.external_reference);
-  const preferenciaUrl = uno(parametros.preference_id);
+  const ordenUrl = uno(parametros.order_id);
+  const pedidoUrl = uno(parametros.pedido)?.toLowerCase();
+  const referenciaUrl = uno(parametros.external_reference)?.toLowerCase();
 
-  // Sin un id de pago válido (por ejemplo, la persona canceló en Mercado Pago).
-  if (!pagoId || !/^\d{1,20}$/.test(pagoId)) {
-    return (
-      <Mensaje titulo="El pago no se completó.">
-        No se hizo ningún cargo. Tus piezas quedan apartadas unos minutos; puedes volver a
-        intentarlo desde tu carrito.
-        <Acciones carrito />
-      </Mensaje>
-    );
-  }
+  const pedidoValido = pedidoUrl && esUuid(pedidoUrl) ? pedidoUrl : undefined;
+  const referenciaValida = referenciaUrl && esUuid(referenciaUrl) ? referenciaUrl : undefined;
+  // Si la URL trae dos pedidos distintos, algo no cuadra: no se revisa nada.
+  const urlContradictoria =
+    pedidoValido !== undefined && referenciaValida !== undefined && pedidoValido !== referenciaValida;
+  const pedidoEsperado = pedidoValido ?? referenciaValida;
 
-  let proceso: ResultadoProceso;
+  let proceso: ResultadoProceso | null = null;
   let pedido: PedidoPublico | null = null;
   try {
-    proceso = await procesarPago(pagoId, {
-      // Solo para comparar: el pedido siempre sale del pago consultado.
-      pedidoEsperado: referenciaUrl && referenciaUrl !== "null" ? referenciaUrl : undefined,
-    });
-    if (proceso.pedidoId) pedido = await obtenerPedidoPublico(proceso.pedidoId);
+    let ordenId: string | undefined =
+      ordenUrl && ID_MP.test(ordenUrl) ? ordenUrl : undefined;
+    // Opción A: sin order_id en la URL, la orden se toma de la BASE.
+    if (!ordenId && pedidoValido && !urlContradictoria) {
+      const guardado = await obtenerPedidoPublico(pedidoValido);
+      ordenId = guardado?.mpOrdenId ?? undefined;
+    }
+    if (ordenId && !urlContradictoria) {
+      proceso = await procesarOrden(ordenId, { pedidoEsperado });
+      if (proceso.pedidoId) pedido = await obtenerPedidoPublico(proceso.pedidoId);
+    }
   } catch {
     return (
       <Mensaje titulo="Estamos confirmando tu pago.">
         No pudimos consultar a Mercado Pago en este momento. Recarga esta página en un
         minuto. Si ya pagaste, no vuelvas a pagar.
+      </Mensaje>
+    );
+  }
+
+  // Sin orden que revisar (por ejemplo, la persona salió antes de pagar).
+  if (!proceso) {
+    return (
+      <Mensaje titulo="El pago no se completó.">
+        No se hizo ningún cargo. Tus piezas quedan apartadas unos minutos; puedes volver a
+        intentarlo desde tu carrito.
+        <Acciones carrito />
       </Mensaje>
     );
   }
@@ -89,8 +107,7 @@ async function Resultado({
     );
   }
 
-  const mostrarDetalle =
-    preferenciaUrl !== undefined && pedido.mpPreferenciaId === preferenciaUrl;
+  const mostrarDetalle = pedidoValido !== undefined && pedidoValido === pedido.id;
   const detalle = mostrarDetalle ? <Detalle pedido={pedido} /> : null;
 
   // Pago aprobado pero que Javi debe revisar (monto distinto, sin stock, doble cobro).

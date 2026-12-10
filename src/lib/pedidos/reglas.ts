@@ -1,8 +1,8 @@
 // Reglas de pedidos que comparten el navegador (formulario) y el servidor.
 // Deben coincidir con los CHECK y constantes de supabase/migrations/0003_pedidos.sql.
 
-// Minutos que un pedido aparta las piezas mientras se paga. La preferencia
-// de Mercado Pago vence a la misma hora.
+// Minutos que un pedido aparta las piezas mientras se paga. La orden de
+// Mercado Pago vence a la misma hora (expiration_time).
 export const VIGENCIA_PEDIDO_MINUTOS = 30; // VIGENCIA PROVISIONAL, CONFIRMAR CON JAVI
 
 // Excluir pagos en efectivo (OXXO, etc.) y transferencias en cajero: se

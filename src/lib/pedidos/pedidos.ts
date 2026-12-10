@@ -60,13 +60,14 @@ export async function crearPedido(
   return { ok: true, pedidoId: data };
 }
 
-export async function registrarPreferencia(pedidoId: string, preferenciaId: string): Promise<boolean> {
-  const { data, error } = await clienteServicio().rpc("registrar_preferencia", {
+// Guarda el id de la orden de Mercado Pago (una sola vez).
+export async function registrarOrden(pedidoId: string, ordenId: string): Promise<boolean> {
+  const { data, error } = await clienteServicio().rpc("registrar_orden", {
     p_pedido: pedidoId,
-    p_preferencia_id: preferenciaId,
+    p_orden_id: ordenId,
   });
   if (error) {
-    registrarError("pedidos/registrar_preferencia", error, { pedido: pedidoId });
+    registrarError("pedidos/registrar_orden", error, { pedido: pedidoId, orden: ordenId });
     return false;
   }
   return data === true;
@@ -99,7 +100,8 @@ export type PedidoPublico = {
   envioCentavos: number;
   totalCentavos: number;
   venceEn: string;
-  mpPreferenciaId: string | null;
+  // Id de la orden de Mercado Pago creada para el pedido (de la base).
+  mpOrdenId: string | null;
   // Último estado del pago visto en Mercado Pago (pending, rejected...).
   mpEstado: string | null;
   items: ItemPedido[];
@@ -113,7 +115,7 @@ type FilaPedido = {
   envio_centavos: number;
   total_centavos: number;
   vence_en: string;
-  mp_preferencia_id: string | null;
+  mp_orden_id: string | null;
   mp_estado: string | null;
   pedido_items: {
     slug: string;
@@ -129,7 +131,7 @@ export async function obtenerPedidoPublico(pedidoId: string): Promise<PedidoPubl
   const { data, error } = await clienteServicio()
     .from("pedidos")
     .select(
-      "id, numero, estado, subtotal_centavos, envio_centavos, total_centavos, vence_en, mp_preferencia_id, mp_estado, pedido_items (slug, nombre, tipo, cantidad, precio_unitario_centavos, subtotal_centavos)",
+      "id, numero, estado, subtotal_centavos, envio_centavos, total_centavos, vence_en, mp_orden_id, mp_estado, pedido_items (slug, nombre, tipo, cantidad, precio_unitario_centavos, subtotal_centavos)",
     )
     .eq("id", pedidoId)
     .returns<FilaPedido[]>()
@@ -149,7 +151,7 @@ export async function obtenerPedidoPublico(pedidoId: string): Promise<PedidoPubl
     envioCentavos: data.envio_centavos,
     totalCentavos: data.total_centavos,
     venceEn: data.vence_en,
-    mpPreferenciaId: data.mp_preferencia_id,
+    mpOrdenId: data.mp_orden_id,
     mpEstado: data.mp_estado,
     items: [...data.pedido_items]
       .sort((a, b) => a.nombre.localeCompare(b.nombre, "es-MX"))
@@ -167,6 +169,7 @@ export async function obtenerPedidoPublico(pedidoId: string): Promise<PedidoPubl
 // ── Confirmar pago ──────────────────────────────────────────────────────
 export const RESULTADOS_PAGO = [
   "pedido_no_existe",
+  "orden_distinta",
   "ya_pagado",
   "pago_revertido",
   "no_aprobado",
@@ -178,31 +181,31 @@ export const RESULTADOS_PAGO = [
 ] as const;
 export type ResultadoPago = (typeof RESULTADOS_PAGO)[number];
 
-// Aplica a un pedido un pago YA CONSULTADO en la API de Mercado Pago.
+// Aplica a un pedido un cobro (orden) YA CONSULTADO en la API de Mercado Pago.
 // La función de la base vuelve a revisar estado, moneda y monto.
 // Lanza un error si la base falla (el webhook responde 500 y Mercado Pago reintenta).
 export async function confirmarPago(datos: {
   pedidoId: string;
-  pagoId: string;
+  cobroId: string;
   estadoMp: string;
   montoCentavos: number | null;
   moneda: string | null;
 }): Promise<ResultadoPago> {
   const { data, error } = await clienteServicio().rpc("confirmar_pago", {
     p_pedido: datos.pedidoId,
-    p_pago_id: datos.pagoId,
+    p_pago_id: datos.cobroId,
     p_estado_mp: datos.estadoMp,
     p_monto_centavos: datos.montoCentavos,
     p_moneda: datos.moneda,
   });
   if (error) {
-    registrarError("pedidos/confirmar_pago", error, { pedido: datos.pedidoId, pago: datos.pagoId });
+    registrarError("pedidos/confirmar_pago", error, { pedido: datos.pedidoId, cobro: datos.cobroId });
     throw new Error("No se pudo confirmar el pago.");
   }
   if (!(RESULTADOS_PAGO as readonly string[]).includes(data as string)) {
     registrarError("pedidos/confirmar_pago/respuesta_inesperada", undefined, {
       pedido: datos.pedidoId,
-      pago: datos.pagoId,
+      cobro: datos.cobroId,
     });
     throw new Error("Respuesta inesperada al confirmar el pago.");
   }

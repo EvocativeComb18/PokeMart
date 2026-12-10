@@ -8,7 +8,11 @@ import "server-only";
 // - Texto firmado ("manifest"), en este orden y terminando en ";":
 //     id:<data.id de la URL>;request-id:<header x-request-id>;ts:<ts>;
 //   Si data.id o x-request-id faltan, esa parte se omite.
-//   data.id se usa tal cual llega (sin pasar a minúsculas).
+// - data.id de las órdenes tiene letras ("ORD01..."). El SDK lo usa tal cual;
+//   una guía antigua de Mercado Pago decía pasarlo a minúsculas. Mientras la
+//   prueba real no lo aclare, se acepta la firma si coincide con data.id tal
+//   cual O en minúsculas (dos candidatos; los dos requieren el secreto).
+//   PENDIENTE: dejar solo el correcto tras la prueba real.
 // - Algoritmo: HMAC-SHA256 con la clave secreta de "Webhooks > Configurar
 //   notificaciones", resultado en hexadecimal.
 //
@@ -56,12 +60,19 @@ export function verificarFirma(datos: {
 
   const dataId = datos.dataId?.trim() || null;
   const requestId = datos.xRequestId?.trim() || null;
-  const esperado = createHmac("sha256", datos.secreto)
-    .update(textoFirmado(dataId, requestId, firma.ts))
-    .digest();
   const recibido = Buffer.from(firma.v1, "hex");
 
-  // Comparación en tiempo constante: tarda lo mismo aunque la firma esté
-  // "casi" bien, para no dar pistas a quien intente adivinarla.
-  return recibido.length === esperado.length && timingSafeEqual(recibido, esperado);
+  const candidatos = [dataId];
+  if (dataId && dataId !== dataId.toLowerCase()) candidatos.push(dataId.toLowerCase());
+
+  let valida = false;
+  for (const candidato of candidatos) {
+    const esperado = createHmac("sha256", datos.secreto)
+      .update(textoFirmado(candidato, requestId, firma.ts))
+      .digest();
+    // Comparación en tiempo constante: tarda lo mismo aunque la firma esté
+    // "casi" bien, para no dar pistas a quien intente adivinarla.
+    if (recibido.length === esperado.length && timingSafeEqual(recibido, esperado)) valida = true;
+  }
+  return valida;
 }
