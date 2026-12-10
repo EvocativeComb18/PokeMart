@@ -334,16 +334,16 @@ function Resumen({
         </div>
       )}
 
-      <button
-        type="button"
-        disabled
-        className="mt-4 w-full cursor-not-allowed rounded-full bg-white/10 px-6 py-3 text-[17px] font-medium text-muted"
+      <Link
+        href="/checkout"
+        aria-disabled={cargando || Boolean(error)}
+        className="mt-4 block w-full rounded-full bg-accent px-6 py-3 text-center text-[17px] font-medium text-white motion-safe:transition-colors hover:bg-accent-press aria-disabled:pointer-events-none aria-disabled:opacity-50"
       >
-        Pagar
-      </button>
+        Continuar al pago
+      </Link>
       <p className="mt-3 text-[13px] text-muted">
-        El pago con Mercado Pago llega pronto. Los precios y el stock se confirman al
-        pagar.
+        Pagas en el sitio de Mercado Pago. Los precios y el stock se confirman al crear
+        tu pedido.
       </p>
     </aside>
   );
