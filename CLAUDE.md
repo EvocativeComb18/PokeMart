@@ -15,27 +15,31 @@ Fuera de alcance: otros vendedores, comisiones, verificación de vendedores, pre
 - Paso 2 terminado: Supabase conectado, login y protección de /admin (solo admins, con `requireAdmin()` y la tabla `admins`).
 - Paso 3 terminado: catálogo público (/catalogo y /catalogo/[slug]) con filtros, búsqueda sin acentos y orden. Maneja dos tipos de producto: carta suelta y producto sellado. Lee de Supabase (`public.productos`, migración `0002_productos.sql` ya corrida en desarrollo). En desarrollo la tabla tiene los 4 productos reales (precio e idioma provisionales) y 11 ejemplos marcados con [EJEMPLO]. Probado con la llave pública: no ve inactivos y no puede insertar, editar ni borrar.
 - Paso 4 terminado (en main): carrito en el navegador (localStorage, solo ids y cantidades), botón "Agregar al carrito", página /carrito y contador en la barra. Precios, subtotal, envío y total los calcula el servidor (`src/lib/carrito/cotizar.ts`, Server Action `cotizarCarrito`).
-- Paso 5 terminado en la rama `paso5-pedidos` (falta que Fernando lo pruebe y haga merge a main): pedidos y pago con Mercado Pago Checkout Pro.
-  - Base: `0003_pedidos.sql` (corrida en desarrollo, pruebas OK) con `pedidos` y `pedido_items` (precios congelados), stock atómico (`crear_pedido`), liberación perezosa de vencidos, `confirmar_pago` idempotente y RLS (solo admins leen; nadie escribe directo; service_role solo lee y ejecuta las funciones). `0004_confirmar_pago_reversos.sql` está escrita y revisada por correr: marca a revisión los pagos reembolsados, con contracargo o cancelados. Pruebas SQL con rollback en `supabase/pruebas/0003_pedidos_prueba.sql` (las 14 requieren la 0004).
+- Paso 5 terminado en la rama `paso5-pedidos` (falta que Fernando lo pruebe y haga merge a main): pedidos y pago con **Mercado Pago Checkout Pro vía la API de Orders** (`POST /v1/orders`, `GET /v1/orders/{id}`). No se usa la API de Preferences.
+  - Base: `0003_pedidos.sql` (corrida en desarrollo, pruebas OK) con `pedidos` y `pedido_items` (precios congelados), stock atómico (`crear_pedido`), liberación perezosa de vencidos, `confirmar_pago` idempotente y RLS (solo admins leen; nadie escribe directo; service_role solo lee y ejecuta las funciones). `0004_confirmar_pago_reversos.sql` (POR CORRER, revisada por Fernando antes): ids de Mercado Pago con letras, columna `mp_orden_id`, función `registrar_orden`, guarda `orden_distinta` y reembolsos/contracargos a revisión (`pago_revertido: <estado>`). Pruebas SQL con rollback en `supabase/pruebas/0003_pedidos_prueba.sql` (las 14 requieren la 0004).
   - Servidor: única llave secreta en `src/lib/supabase/servicio.ts` (server-only), usada solo por `src/lib/pedidos/pedidos.ts`. Errores registrados solo con código e ids (`src/lib/registro.ts`).
-  - Flujo: /carrito → /checkout (Server Action `crearPedidoYPagar`) → checkout de Mercado Pago → /checkout/resultado (consulta el pago en la API; nunca confía en la URL). Webhook en /api/mercadopago/webhook (firma x-signature, consulta del pago, idempotente).
-  - Probado sin base real ni Mercado Pago real (scripts locales con firmas de prueba y dependencias falsas). Falta la prueba real con URL pública.
+  - Flujo: /carrito → /checkout (Server Action `crearPedidoYPagar`: crea el pedido, crea la orden con `X-Idempotency-Key` y redirige a su `checkout_url`) → /checkout/resultado?pedido=<uuid> (consulta la orden en la API; nunca confía en el estado de la URL). Webhook en /api/mercadopago/webhook (avisos de tipo `order`, firma x-signature, consulta de la orden, idempotente). La URL del webhook se configura en el panel de Mercado Pago (evento "Order (Mercado Pago)").
+  - Aprobado = orden `processed` + `accredited`, `total_paid_amount` igual al total del pedido y moneda MXN (sin moneda o con otra: revisión).
+  - **Credenciales en desarrollo:** el access token es el de PRODUCCIÓN de un **usuario vendedor de prueba** de Mercado Pago (la API de Orders no acepta "credenciales de prueba"). Nunca poner en desarrollo las credenciales de producción de una cuenta real.
+  - Probado sin base real ni Mercado Pago real (scripts locales con firmas de prueba, fetch falso y dependencias falsas). Falta la prueba real con URL pública.
 
 ## Pendientes antes de lanzar
 ### Requisitos de lanzamiento
 - **Límite de peticiones por IP** en el checkout (`crearPedidoYPagar`), en `cotizarCarrito` y en /checkout/resultado (cada visita consulta a Mercado Pago). Es requisito para lanzar: el límite de 2 pedidos sin pagar por correo y por teléfono no frena bots (pueden inventar correos y teléfonos y apartar todo el stock).
-- **Pruebas reales con URL pública** (despliegue de vista previa en Vercel o túnel), con credenciales de PRUEBA:
-  - que llegue el webhook real y su firma coincida (el formato del texto firmado se tomó del SDK oficial de Node, no de la documentación web);
-  - si el aviso que llega por `notification_url` viene firmado (si no, el webhook lo rechaza con 401 y el pago solo se confirma por la página de resultado);
-  - pago aprobado con tarjeta de prueba de punta a punta; pago rechazado; preferencia vencida;
-  - que Mercado Pago acepte `expiration_date_to` en formato ISO con "Z" y que funcione `auto_return`.
+- **Pruebas reales con URL pública** (despliegue de vista previa en Vercel o túnel), con un usuario vendedor de prueba y un comprador de prueba:
+  - que llegue el webhook real (evento "Order (Mercado Pago)") y su firma coincida. El formato del texto firmado se tomó del SDK oficial de Node. **Confirmar si `data.id` (alfanumérico, "ORD01...") se firma tal cual o en minúsculas**: hoy `firma.ts` acepta los dos; dejar solo el correcto;
+  - si Mercado Pago agrega `order_id` al regresar a /checkout/resultado (si no, se usa la orden guardada para `?pedido=`);
+  - qué acciones de aviso llegan con reembolsos y contracargos (la documentación solo muestra `order.processed`; el webhook consulta la orden con cualquier acción);
+  - si hace falta mandar `currency` al crear la orden (no está documentado; hoy no se manda y se exige MXN en la respuesta de la orden);
+  - que `ticket` y `atm` sean ids válidos en `not_allowed_types` para México (confirmar con `GET /v1/payment_methods`);
+  - pago aprobado con tarjeta de prueba de punta a punta; pago rechazado; orden vencida (`expiration_time` PT30M); `auto_return`.
 - Correr `0004_confirmar_pago_reversos.sql` en desarrollo (y después en producción con las demás migraciones) y volver a correr el script de pruebas.
 - **Correos de pedido** (confirmación de pago y aviso de envío): parte del alcance de la fase 1, aún no hechos.
-- **Páginas legales** /terminos y /privacidad: el checkout ya las enlaza y hoy dan 404. El Aviso de privacidad debe decir qué datos se guardan en `pedidos` (nombre, correo, teléfono, dirección), para qué y por cuánto tiempo.
-- Producción: access token y clave de webhooks de PRODUCCIÓN de Mercado Pago, llave secreta del proyecto de producción de Supabase y `NEXT_PUBLIC_SITE_URL` con https.
+- **Páginas legales** /terminos y /privacidad: el checkout ya las enlaza y hoy dan 404. El Aviso de privacidad debe decir qué datos se guardan en `pedidos` (nombre, correo, teléfono, dirección), para qué y por cuánto tiempo, y que **el correo del comprador se comparte con Mercado Pago** (`payer.email` es obligatorio en Orders).
+- Producción: access token y clave de webhooks de PRODUCCIÓN de la cuenta real de Javi en Mercado Pago (solo en Vercel, nunca en desarrollo), webhook configurado en el panel con el evento "Order (Mercado Pago)", llave secreta del proyecto de producción de Supabase y `NEXT_PUBLIC_SITE_URL` con https.
 
 ### Panel admin
-- Necesitará funciones con verificación `is_admin()` (security definer) para marcar pedidos como enviados (`estado = 'enviado'`, `enviado_en`) y para gestionar `requiere_revision` / `motivo_revision` (monto distinto, pagado sin stock, pago duplicado, pago revertido). Hoy nadie puede escribir directo en `pedidos`.
+- Necesitará funciones con verificación `is_admin()` (security definer) para marcar pedidos como enviados (`estado = 'enviado'`, `enviado_en`) y para gestionar `requiere_revision` / `motivo_revision` (monto distinto, pagado sin stock, pago duplicado, orden distinta, pago revertido). Hoy nadie puede escribir directo en `pedidos`. Los reembolsos se hacen en Mercado Pago (`POST /v1/orders/{id}/refund`), no en la tienda.
 - Borrado de productos: `pedido_items` usa `on delete restrict`, así que un producto con ventas no se puede borrar. El panel debe mostrarlo y ofrecer solo ocultarlo (`activa = false`).
 - Mostrar cada producto como "Borrador" (`activa = false`) o "Publicado" (`activa = true`). Los productos nuevos empiezan como borrador.
 
