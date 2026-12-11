@@ -13,9 +13,10 @@
 --
 -- Resultado esperado: un "ERROR" cuyo texto empieza con
 -- "RESULTADO DE LAS PRUEBAS" y donde todas las líneas dicen OK.
--- Las pruebas 14 (marcadas [0004]) requieren 0004_confirmar_pago_reversos.sql.
--- Antes de correr esa migración el script se detiene con un error en la 14a
--- (no existe registrar_orden), y es lo esperado: todo se deshace igual.
+-- Las pruebas 14 (marcadas [0004]) requieren 0004_confirmar_pago_reversos.sql
+-- y 0005_checkout_url_y_correo.sql (registrar_orden recibe también el enlace
+-- de pago). Sin ellas el script se detiene con un error en la 14a, y es lo
+-- esperado: todo se deshace igual.
 
 begin;
 
@@ -237,7 +238,7 @@ begin
   -- 14a. Ids con letras: registrar la orden y confirmar con ese id.
   v_p6 := public.crear_pedido(jsonb_build_array(jsonb_build_object('id', v_lugia, 'cantidad', 1)), v_c6, 15000, 30);
   select total_centavos into v_total6 from public.pedidos where id = v_p6;
-  v_ok := public.registrar_orden(v_p6, 'ORD01PRUEBA0001');
+  v_ok := public.registrar_orden(v_p6, 'ORD01PRUEBA0001', 'https://www.mercadopago.com.mx/checkout/v1/redirect?pref_id=prueba');
   v_res := public.confirmar_pago(v_p6, 'ORD01PRUEBA0001', 'approved', v_total6, 'MXN');
   r := r || case when v_ok and v_res = 'pagado'
                   and (select mp_orden_id from public.pedidos where id = v_p6) = 'ORD01PRUEBA0001'
@@ -247,9 +248,9 @@ begin
 
   -- 14b. registrar_orden no se puede repetir ni acepta ids con caracteres raros.
   v_n := 0;
-  if not public.registrar_orden(v_p6, 'ORD01OTRA') then v_n := v_n + 1; end if;
+  if not public.registrar_orden(v_p6, 'ORD01OTRA', 'https://www.mercadopago.com.mx/checkout/v1/redirect?pref_id=prueba') then v_n := v_n + 1; end if;
   begin
-    perform public.registrar_orden(v_p6, 'ORD 01;--');
+    perform public.registrar_orden(v_p6, 'ORD 01;--', 'https://www.mercadopago.com.mx/checkout/v1/redirect?pref_id=prueba');
   exception when raise_exception then if sqlerrm = 'datos_invalidos' then v_n := v_n + 1; end if;
   end;
   r := r || case when v_n = 2 then 'OK   ' else 'FALLA' end
@@ -293,7 +294,7 @@ begin
 
   -- 14g. Aprobado pero SIN moneda: no marca pagado, va a revisión.
   v_p7 := public.crear_pedido(jsonb_build_array(jsonb_build_object('id', v_bulba, 'cantidad', 1)), v_c7, 15000, 30);
-  perform public.registrar_orden(v_p7, 'ORD01PRUEBA0002');
+  perform public.registrar_orden(v_p7, 'ORD01PRUEBA0002', 'https://www.mercadopago.com.mx/checkout/v1/redirect?pref_id=prueba');
   v_res := public.confirmar_pago(v_p7, 'ORD01PRUEBA0002', 'approved',
     (select total_centavos from public.pedidos where id = v_p7), null);
   r := r || case when v_res = 'monto_distinto'
