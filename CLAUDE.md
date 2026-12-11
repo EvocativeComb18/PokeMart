@@ -1,7 +1,7 @@
 # Proyecto: Tienda de cartas Pokémon (fase 1)
 
 ## Qué es
-Tienda en línea de un solo vendedor (cliente: Javi). Estilo Apple: fondo oscuro, cartas al frente. Sitio en español (MX), moneda MXN.
+**PokeMart**: tienda en línea de un solo vendedor (cliente: Javi). Tienda independiente: el pie aclara que no está afiliada ni respaldada por The Pokémon Company ni Nintendo, y el emblema (`src/components/emblema.tsx`) es original: no usar ni imitar logotipos, símbolos, personajes ni arte de Pokémon o Nintendo. Estilo Apple: fondo oscuro, cartas al frente. Sitio en español (MX), moneda MXN.
 
 ## Stack
 Next.js (App Router) + TypeScript + Tailwind, Supabase (Postgres, Auth, Storage), Mercado Pago Checkout Pro, Vercel.

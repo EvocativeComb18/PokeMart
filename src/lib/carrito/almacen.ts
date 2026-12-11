@@ -18,7 +18,10 @@ import { useSyncExternalStore } from "react";
 import { MAX_CANTIDAD_POR_PRODUCTO, type LineaCarrito } from "./reglas";
 import { validarCarrito } from "./validar";
 
-const CLAVE = "holo.carrito.v1";
+const CLAVE = "pokemart.carrito.v1";
+// Clave del nombre anterior de la tienda ("Holo"). Si existe, su carrito se
+// mueve una sola vez a la clave nueva para que nadie pierda lo que tenía.
+const CLAVE_ANTERIOR = "holo.carrito.v1";
 
 export type Carrito = readonly LineaCarrito[];
 const VACIO: Carrito = Object.freeze([]);
@@ -35,7 +38,13 @@ function avisar() {
 
 function leerCrudo(): string | null {
   try {
-    return window.localStorage.getItem(CLAVE);
+    const actual = window.localStorage.getItem(CLAVE);
+    if (actual !== null) return actual;
+    const anterior = window.localStorage.getItem(CLAVE_ANTERIOR);
+    if (anterior === null) return null;
+    window.localStorage.setItem(CLAVE, anterior);
+    window.localStorage.removeItem(CLAVE_ANTERIOR);
+    return anterior;
   } catch {
     return null;
   }
@@ -72,7 +81,7 @@ export function getServerSnapshot(): Carrito {
 
 function alCambiarOtraPestana(evento: StorageEvent) {
   // key === null: se borró todo el localStorage.
-  if (evento.key === CLAVE || evento.key === null) avisar();
+  if (evento.key === CLAVE || evento.key === CLAVE_ANTERIOR || evento.key === null) avisar();
 }
 
 export function subscribe(oyente: () => void): () => void {

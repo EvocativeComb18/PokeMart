@@ -14,9 +14,9 @@ export async function generateMetadata({
 }: PageProps<"/catalogo/[slug]">): Promise<Metadata> {
   const { slug } = await params;
   const producto = await obtenerProductoPorSlug(slug);
-  if (!producto) return { title: "Producto no encontrado | Holo" };
+  if (!producto) return { title: "Producto no encontrado | PokeMart" };
   return {
-    title: `${producto.nombre} · ${producto.edicion} | Holo`,
+    title: `${producto.nombre} · ${producto.edicion} | PokeMart`,
     description:
       producto.tipo === "producto_sellado"
         ? `${producto.nombre}, producto sellado de ${producto.edicion} en ${producto.idioma}. ${formatoMXN(producto.precioCentavos)} MXN.`

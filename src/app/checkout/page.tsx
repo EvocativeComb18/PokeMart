@@ -4,7 +4,7 @@ import { FormularioCheckout } from "@/components/checkout/formulario-checkout";
 import { CONTENEDOR } from "@/components/contenedor";
 
 export const metadata: Metadata = {
-  title: "Pagar | Holo",
+  title: "Pagar | PokeMart",
   robots: { index: false, follow: false },
 };
 

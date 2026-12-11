@@ -14,7 +14,7 @@ import {
 } from "@/lib/catalogo";
 
 export const metadata: Metadata = {
-  title: "Catálogo | Holo",
+  title: "Catálogo | PokeMart",
   description:
     "Explora cartas sueltas y productos sellados de Pokémon. Precios en MXN.",
 };

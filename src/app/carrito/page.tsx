@@ -3,7 +3,7 @@ import { VistaCarrito } from "@/components/carrito/vista-carrito";
 import { CONTENEDOR } from "@/components/contenedor";
 
 export const metadata: Metadata = {
-  title: "Tu carrito | Holo",
+  title: "Tu carrito | PokeMart",
   // El carrito es personal: no debe aparecer en buscadores.
   robots: { index: false, follow: true },
 };

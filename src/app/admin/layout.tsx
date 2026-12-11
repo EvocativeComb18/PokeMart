@@ -3,7 +3,7 @@ import { Suspense, type ReactNode } from "react";
 import { requireAdmin } from "@/lib/auth";
 
 export const metadata: Metadata = {
-  title: "Admin | Holo",
+  title: "Admin | PokeMart",
   robots: { index: false, follow: false },
 };
 

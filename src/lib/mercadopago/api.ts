@@ -116,7 +116,7 @@ export async function crearOrden(datos: {
     total_amount: centavosATexto(datos.totalCentavos),
     // Con esto el webhook y la página de resultado encuentran el pedido.
     external_reference: datos.pedidoId,
-    description: `Pedido #${datos.numero}`,
+    description: `PokeMart · Pedido #${datos.numero}`,
     // Obligatorio en Checkout Pro vía Orders. Solo el correo: ni nombre,
     // ni teléfono, ni dirección.
     payer: { email: datos.emailComprador },

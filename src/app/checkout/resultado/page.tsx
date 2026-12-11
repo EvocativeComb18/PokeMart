@@ -13,7 +13,7 @@ import { obtenerPedidoPublico, type PedidoPublico } from "@/lib/pedidos/pedidos"
 import { registrarInfo } from "@/lib/registro";
 
 export const metadata: Metadata = {
-  title: "Resultado del pago | Holo",
+  title: "Resultado del pago | PokeMart",
   robots: { index: false, follow: false },
 };
 
