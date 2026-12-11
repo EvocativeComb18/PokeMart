@@ -104,6 +104,8 @@ export type PedidoPublico = {
   mpOrdenId: string | null;
   // Último estado del pago visto en Mercado Pago (pending, rejected...).
   mpEstado: string | null;
+  // Javi debe revisarlo (monto distinto, pago revertido...). Sin el motivo.
+  requiereRevision: boolean;
   items: ItemPedido[];
 };
 
@@ -117,6 +119,7 @@ type FilaPedido = {
   vence_en: string;
   mp_orden_id: string | null;
   mp_estado: string | null;
+  requiere_revision: boolean;
   pedido_items: {
     slug: string;
     nombre: string;
@@ -131,7 +134,7 @@ export async function obtenerPedidoPublico(pedidoId: string): Promise<PedidoPubl
   const { data, error } = await clienteServicio()
     .from("pedidos")
     .select(
-      "id, numero, estado, subtotal_centavos, envio_centavos, total_centavos, vence_en, mp_orden_id, mp_estado, pedido_items (slug, nombre, tipo, cantidad, precio_unitario_centavos, subtotal_centavos)",
+      "id, numero, estado, subtotal_centavos, envio_centavos, total_centavos, vence_en, mp_orden_id, mp_estado, requiere_revision, pedido_items (slug, nombre, tipo, cantidad, precio_unitario_centavos, subtotal_centavos)",
     )
     .eq("id", pedidoId)
     .returns<FilaPedido[]>()
@@ -153,6 +156,7 @@ export async function obtenerPedidoPublico(pedidoId: string): Promise<PedidoPubl
     venceEn: data.vence_en,
     mpOrdenId: data.mp_orden_id,
     mpEstado: data.mp_estado,
+    requiereRevision: data.requiere_revision === true,
     items: [...data.pedido_items]
       .sort((a, b) => a.nombre.localeCompare(b.nombre, "es-MX"))
       .map((i) => ({

@@ -6,6 +6,7 @@ import { CONTENEDOR } from "@/components/contenedor";
 import { formatoMXN } from "@/lib/dinero";
 import { esUuid } from "@/lib/carrito/reglas";
 import { ID_MP } from "@/lib/mercadopago/api";
+import { casoResultado } from "@/lib/mercadopago/caso-resultado";
 import { procesarOrden, type ResultadoProceso } from "@/lib/mercadopago/procesar-orden";
 import { obtenerPedidoPublico, type PedidoPublico } from "@/lib/pedidos/pedidos";
 
@@ -70,38 +71,30 @@ async function Resultado({
       ordenUrl && ID_MP.test(ordenUrl) ? ordenUrl : undefined;
     // Opción A: sin order_id en la URL, la orden se toma de la BASE.
     if (!ordenId && pedidoValido && !urlContradictoria) {
-      const guardado = await obtenerPedidoPublico(pedidoValido);
-      ordenId = guardado?.mpOrdenId ?? undefined;
+      pedido = await obtenerPedidoPublico(pedidoValido);
+      ordenId = pedido?.mpOrdenId ?? undefined;
     }
     if (ordenId && !urlContradictoria) {
       proceso = await procesarOrden(ordenId, { pedidoEsperado });
-      if (proceso.pedidoId) pedido = await obtenerPedidoPublico(proceso.pedidoId);
+      // Se vuelve a leer: confirmar_pago pudo cambiarlo.
+      pedido = proceso.pedidoId ? await obtenerPedidoPublico(proceso.pedidoId) : null;
     }
   } catch {
     return (
-      <Mensaje titulo="Estamos confirmando tu pago.">
+      <Mensaje titulo="Estamos confirmando tu pago…">
         No pudimos consultar a Mercado Pago en este momento. Recarga esta página en un
         minuto. Si ya pagaste, no vuelvas a pagar.
       </Mensaje>
     );
   }
 
-  // Sin orden que revisar (por ejemplo, la persona salió antes de pagar).
-  if (!proceso) {
-    return (
-      <Mensaje titulo="El pago no se completó.">
-        No se hizo ningún cargo. Tus piezas quedan apartadas unos minutos; puedes volver a
-        intentarlo desde tu carrito.
-        <Acciones carrito />
-      </Mensaje>
-    );
-  }
+  const caso = casoResultado(pedido, proceso);
 
-  if (!pedido) {
+  if (caso === "no_identificado" || !pedido) {
     return (
       <Mensaje titulo="No pudimos identificar este pago.">
-        Si pagaste y no ves tu pedido, escríbenos con el número de operación de Mercado
-        Pago.
+        Si pagaste, no vuelvas a pagar: escríbenos con el número de operación de Mercado
+        Pago y lo revisamos.
         <Acciones />
       </Mensaje>
     );
@@ -110,22 +103,7 @@ async function Resultado({
   const mostrarDetalle = pedidoValido !== undefined && pedidoValido === pedido.id;
   const detalle = mostrarDetalle ? <Detalle pedido={pedido} /> : null;
 
-  // Pago aprobado pero que Javi debe revisar (monto distinto, sin stock, doble cobro).
-  if (
-    proceso.estado === "monto_distinto" ||
-    proceso.estado === "pagado_sin_stock" ||
-    proceso.estado === "pago_duplicado"
-  ) {
-    return (
-      <Mensaje titulo="Recibimos tu pago y lo estamos revisando.">
-        Hubo algo que debemos confirmar a mano. Te escribiremos al correo que dejaste. No
-        vuelvas a pagar.
-        {detalle}
-      </Mensaje>
-    );
-  }
-
-  if (pedido.estado === "pagado" || pedido.estado === "enviado") {
+  if (caso === "pagado") {
     return (
       <Mensaje titulo="¡Gracias! Tu pago se confirmó.">
         Tu pedido #{pedido.numero} está pagado. Te avisaremos por correo cuando lo enviemos.
@@ -136,25 +114,49 @@ async function Resultado({
     );
   }
 
-  if (pedido.estado === "cancelado") {
+  if (caso === "revision") {
     return (
-      <Mensaje titulo="Este pedido ya no está activo.">
-        El tiempo para pagarlo terminó y las piezas se liberaron. Si quieres, vuelve a
-        armar tu carrito.
+      <Mensaje titulo="Recibimos tu pago y lo estamos revisando.">
+        Te contactaremos pronto sobre tu pedido #{pedido.numero}. No vuelvas a pagar.
+        <VaciarCarrito />
+        {detalle}
+        <Acciones />
+      </Mensaje>
+    );
+  }
+
+  if (caso === "sin_cargo") {
+    return (
+      <Mensaje titulo="El pago no se completó.">
+        No se hizo ningún cargo.{" "}
+        {pedido.estado === "pendiente_pago"
+          ? "Tus piezas quedan apartadas unos minutos; puedes volver a intentarlo desde tu carrito."
+          : "Las piezas de este pedido se liberaron; si quieres, vuelve a armar tu carrito."}
+        {detalle}
         <Acciones carrito />
       </Mensaje>
     );
   }
 
-  // Sigue pendiente: el pago está en proceso o fue rechazado.
-  const rechazado = pedido.mpEstado === "rejected" || pedido.mpEstado === "cancelled";
+  if (caso === "inactivo") {
+    return (
+      <Mensaje titulo="Este pedido ya no está activo.">
+        El tiempo para pagar el pedido #{pedido.numero} terminó y las piezas se liberaron.
+        Si pagaste, no vuelvas a pagar: escríbenos con tu número de pedido.
+        {detalle}
+        <Acciones carrito />
+      </Mensaje>
+    );
+  }
+
+  // Pendiente, en proceso o sin poder consultar la orden.
   return (
-    <Mensaje titulo={rechazado ? "Tu pago fue rechazado." : "Tu pago está en proceso."}>
-      {rechazado
-        ? "No se hizo ningún cargo. Puedes intentarlo de nuevo con otro medio de pago desde tu carrito."
-        : "Mercado Pago todavía no lo confirma. Recarga esta página en unos minutos; no vuelvas a pagar."}
+    <Mensaje titulo="Estamos confirmando tu pago…">
+      Tu pedido #{pedido.numero} todavía no aparece como pagado. Recarga esta página en unos
+      minutos; si ya pagaste, no vuelvas a pagar. Si no llegaste a pagar, tus piezas quedan
+      apartadas unos minutos y puedes intentarlo desde tu carrito.
       {detalle}
-      <Acciones carrito={rechazado} />
+      <Acciones carrito />
     </Mensaje>
   );
 }

@@ -19,12 +19,14 @@ import {
 import { registrarInfo } from "@/lib/registro";
 import { ID_MP, obtenerOrden, type OrdenMp } from "./api";
 
+// Estado de la orden tal como lo dio la API (para elegir el texto de la
+// página de resultado). null si no se llegó a consultar o no existe.
+export type EstadoOrden = Pick<OrdenMp, "status" | "statusDetail">;
+
 export type ResultadoProceso =
-  | {
-      estado: "id_invalido" | "orden_no_encontrada" | "referencia_invalida" | "no_coincide";
-      pedidoId: null;
-    }
-  | { estado: ResultadoPago; pedidoId: string };
+  | { estado: "id_invalido" | "orden_no_encontrada"; pedidoId: null; orden: null }
+  | { estado: "referencia_invalida" | "no_coincide"; pedidoId: null; orden: EstadoOrden }
+  | { estado: ResultadoPago; pedidoId: string; orden: EstadoOrden };
 
 export type DependenciasOrden = {
   obtenerOrden: (id: string) => Promise<OrdenMp | null>;
@@ -53,26 +55,27 @@ export async function procesarOrden(
   opciones: { pedidoEsperado?: string | null } = {},
   deps: DependenciasOrden = reales,
 ): Promise<ResultadoProceso> {
-  if (!ID_MP.test(ordenId)) return { estado: "id_invalido", pedidoId: null };
+  if (!ID_MP.test(ordenId)) return { estado: "id_invalido", pedidoId: null, orden: null };
 
   // Lanza si la API falla: el webhook responde 500 y Mercado Pago reintenta.
   const orden = await deps.obtenerOrden(ordenId);
   if (!orden) {
     registrarInfo("pagos", { orden: ordenId, resultado: "orden_no_encontrada" });
-    return { estado: "orden_no_encontrada", pedidoId: null };
+    return { estado: "orden_no_encontrada", pedidoId: null, orden: null };
   }
+  const estadoOrden: EstadoOrden = { status: orden.status, statusDetail: orden.statusDetail };
 
   const referencia = orden.externalReference?.toLowerCase() ?? null;
   if (!referencia || !esUuid(referencia)) {
     registrarInfo("pagos", { orden: ordenId, resultado: "referencia_invalida" });
-    return { estado: "referencia_invalida", pedidoId: null };
+    return { estado: "referencia_invalida", pedidoId: null, orden: estadoOrden };
   }
 
   // Si quien llama trae un pedido esperado (texto), debe ser el mismo.
   const esperado = opciones.pedidoEsperado;
   if (typeof esperado === "string" && esperado.toLowerCase() !== referencia) {
     registrarInfo("pagos", { orden: ordenId, resultado: "no_coincide" });
-    return { estado: "no_coincide", pedidoId: null };
+    return { estado: "no_coincide", pedidoId: null, orden: estadoOrden };
   }
 
   const resultado = await deps.confirmarPago({
@@ -87,5 +90,5 @@ export async function procesarOrden(
   // Liberación perezosa de otros pedidos vencidos (si falla, solo se registra).
   await deps.liberarPedidosVencidos();
 
-  return { estado: resultado, pedidoId: referencia };
+  return { estado: resultado, pedidoId: referencia, orden: estadoOrden };
 }
