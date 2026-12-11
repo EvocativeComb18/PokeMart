@@ -9,6 +9,7 @@ import { ID_MP } from "@/lib/mercadopago/api";
 import { casoResultado } from "@/lib/mercadopago/caso-resultado";
 import { procesarOrden, type ResultadoProceso } from "@/lib/mercadopago/procesar-orden";
 import { obtenerPedidoPublico, type PedidoPublico } from "@/lib/pedidos/pedidos";
+import { registrarInfo } from "@/lib/registro";
 
 export const metadata: Metadata = {
   title: "Resultado del pago | Holo",
@@ -73,6 +74,13 @@ async function Resultado({
     if (!ordenId && pedidoValido && !urlContradictoria) {
       pedido = await obtenerPedidoPublico(pedidoValido);
       ordenId = pedido?.mpOrdenId ?? undefined;
+    }
+    if (!ordenId || urlContradictoria) {
+      diagnosticarSinOrden(parametros, {
+        urlContradictoria,
+        pedidoValido,
+        pedidoExiste: pedido !== null,
+      });
     }
     if (ordenId && !urlContradictoria) {
       proceso = await procesarOrden(ordenId, { pedidoEsperado });
@@ -159,6 +167,46 @@ async function Resultado({
       <Acciones carrito />
     </Mensaje>
   );
+}
+
+// Diagnóstico cuando la página NO llegó a consultar ninguna orden. Sin datos
+// personales ni valores de la URL: solo el motivo, los NOMBRES de los
+// parámetros que trajo y la forma del parámetro "pedido".
+function diagnosticarSinOrden(
+  parametros: Record<string, string | string[] | undefined>,
+  datos: { urlContradictoria: boolean; pedidoValido: string | undefined; pedidoExiste: boolean },
+) {
+  const motivo = datos.urlContradictoria
+    ? "url_contradictoria"
+    : !datos.pedidoValido
+      ? "sin_pedido_valido_en_url"
+      : !datos.pedidoExiste
+        ? "pedido_no_existe"
+        : "pedido_sin_orden_registrada";
+  const crudo = parametros.pedido;
+  const formaPedido =
+    crudo === undefined
+      ? "ausente"
+      : typeof crudo !== "string"
+        ? "repetido"
+        : esUuid(crudo.toLowerCase())
+          ? "uuid"
+          : `no_uuid_largo_${crudo.length}_${
+              /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i.test(crudo)
+                ? "con_uuid_dentro"
+                : "sin_uuid_dentro"
+            }`;
+  const nombres = Object.keys(parametros)
+    .filter((k) => /^[A-Za-z0-9_.-]{1,40}$/.test(k))
+    .slice(0, 20)
+    .join(",");
+  registrarInfo("resultado/sin_orden", {
+    motivo,
+    pedido: datos.pedidoValido,
+    forma_pedido: formaPedido,
+    con_order_id: parametros.order_id === undefined ? "no" : "si",
+    parametros: nombres || "ninguno",
+  });
 }
 
 function Mensaje({ titulo, children }: { titulo: string; children: ReactNode }) {

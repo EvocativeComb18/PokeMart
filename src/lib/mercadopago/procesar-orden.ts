@@ -14,6 +14,7 @@ import { esUuid } from "@/lib/carrito/reglas";
 import {
   confirmarPago,
   liberarPedidosVencidos,
+  obtenerPedidoPublico,
   type ResultadoPago,
 } from "@/lib/pedidos/pedidos";
 import { registrarInfo } from "@/lib/registro";
@@ -32,9 +33,51 @@ export type DependenciasOrden = {
   obtenerOrden: (id: string) => Promise<OrdenMp | null>;
   confirmarPago: typeof confirmarPago;
   liberarPedidosVencidos: () => Promise<void>;
+  // Solo para el diagnóstico: total del pedido en centavos (null si no existe).
+  totalPedido: (pedidoId: string) => Promise<number | null>;
 };
 
-const reales: DependenciasOrden = { obtenerOrden, confirmarPago, liberarPedidosVencidos };
+const reales: DependenciasOrden = {
+  obtenerOrden,
+  confirmarPago,
+  liberarPedidosVencidos,
+  totalPedido: async (id) => (await obtenerPedidoPublico(id))?.totalCentavos ?? null,
+};
+
+// Resultados con los que la orden SÍ quedó reconocida como pagada.
+const RECONOCIDOS = new Set<string>(["pagado", "pagado_tras_vencer", "ya_pagado"]);
+
+// Diagnóstico de una orden NO reconocida como aprobada. Sin datos personales:
+// solo ids, status y status_detail de la orden, si trae moneda (y si es MXN),
+// si trae un monto pagado legible, si coincide con el total del pedido y el
+// resultado. Si leer el total falla, se registra igual sin ese dato.
+async function diagnosticar(
+  orden: OrdenMp,
+  resultado: string,
+  pedidoId: string | null,
+  deps: DependenciasOrden,
+): Promise<void> {
+  let coincide: "si" | "no" | "sin_dato" = "sin_dato";
+  if (pedidoId) {
+    try {
+      const total = await deps.totalPedido(pedidoId);
+      if (total !== null) coincide = orden.totalPagadoCentavos === total ? "si" : "no";
+    } catch {
+      // Sin el total: monto_coincide=sin_dato.
+    }
+  }
+  registrarInfo("pagos/diagnostico", {
+    pedido: pedidoId,
+    orden: orden.id,
+    status: orden.status,
+    status_detail: orden.statusDetail,
+    con_moneda: orden.moneda ? "si" : "no",
+    moneda_mxn: orden.moneda === "MXN" ? "si" : "no",
+    con_monto: orden.totalPagadoCentavos !== null ? "si" : "no",
+    monto_coincide: coincide,
+    resultado,
+  });
+}
 
 // Estado de la orden -> estado que entiende confirmar_pago.
 // "approved" SOLO con processed + accredited. El monto pagado y la moneda los
@@ -68,6 +111,7 @@ export async function procesarOrden(
   const referencia = orden.externalReference?.toLowerCase() ?? null;
   if (!referencia || !esUuid(referencia)) {
     registrarInfo("pagos", { orden: ordenId, resultado: "referencia_invalida" });
+    await diagnosticar(orden, "referencia_invalida", null, deps);
     return { estado: "referencia_invalida", pedidoId: null, orden: estadoOrden };
   }
 
@@ -75,6 +119,7 @@ export async function procesarOrden(
   const esperado = opciones.pedidoEsperado;
   if (typeof esperado === "string" && esperado.toLowerCase() !== referencia) {
     registrarInfo("pagos", { orden: ordenId, resultado: "no_coincide" });
+    await diagnosticar(orden, "no_coincide", null, deps);
     return { estado: "no_coincide", pedidoId: null, orden: estadoOrden };
   }
 
@@ -86,6 +131,7 @@ export async function procesarOrden(
     moneda: orden.moneda,
   });
   registrarInfo("pagos", { pedido: referencia, orden: ordenId, resultado });
+  if (!RECONOCIDOS.has(resultado)) await diagnosticar(orden, resultado, referencia, deps);
 
   // Liberación perezosa de otros pedidos vencidos (si falla, solo se registra).
   await deps.liberarPedidosVencidos();
