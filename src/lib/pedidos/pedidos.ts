@@ -207,9 +207,12 @@ export async function confirmarPago(datos: {
     throw new Error("No se pudo confirmar el pago.");
   }
   if (!(RESULTADOS_PAGO as readonly string[]).includes(data as string)) {
+    // Se registra la respuesta exacta si es un texto corto y seguro.
     registrarError("pedidos/confirmar_pago/respuesta_inesperada", undefined, {
       pedido: datos.pedidoId,
       cobro: datos.cobroId,
+      confirmar_pago:
+        typeof data === "string" && /^[a-z_]{1,40}$/.test(data) ? data : `(${typeof data})`,
     });
     throw new Error("Respuesta inesperada al confirmar el pago.");
   }

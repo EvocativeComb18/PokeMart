@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
-import Link from "next/link";
-import { Suspense, type ReactNode } from "react";
+import { Suspense } from "react";
+import { EsperarConfirmacion } from "@/components/checkout/esperar-confirmacion";
+import { Acciones, Mensaje } from "@/components/checkout/mensaje-resultado";
 import { VaciarCarrito } from "@/components/checkout/vaciar-carrito";
 import { CONTENEDOR } from "@/components/contenedor";
 import { formatoMXN } from "@/lib/dinero";
@@ -157,14 +158,16 @@ async function Resultado({
     );
   }
 
-  // Pendiente, en proceso o sin poder consultar la orden.
+  // Pendiente, en proceso o sin poder consultar la orden. Si la URL trae el
+  // uuid de este pedido, la página sigue consultando sola unos 2 minutos.
+  if (mostrarDetalle) {
+    return <EsperarConfirmacion pedidoId={pedido.id} numero={pedido.numero} detalle={detalle} />;
+  }
   return (
     <Mensaje titulo="Estamos confirmando tu pago…">
       Tu pedido #{pedido.numero} todavía no aparece como pagado. Recarga esta página en unos
-      minutos; si ya pagaste, no vuelvas a pagar. Si no llegaste a pagar, tus piezas quedan
-      apartadas unos minutos y puedes intentarlo desde tu carrito.
-      {detalle}
-      <Acciones carrito />
+      minutos; si ya pagaste, no vuelvas a pagar.
+      <Acciones />
     </Mensaje>
   );
 }
@@ -207,38 +210,6 @@ function diagnosticarSinOrden(
     con_order_id: parametros.order_id === undefined ? "no" : "si",
     parametros: nombres || "ninguno",
   });
-}
-
-function Mensaje({ titulo, children }: { titulo: string; children: ReactNode }) {
-  return (
-    <section className="max-w-[640px]">
-      <h1 className="text-[clamp(28px,4vw,40px)] leading-[1.15] font-bold tracking-[-0.02em]">
-        {titulo}
-      </h1>
-      <div className="mt-4 text-[17px] leading-relaxed text-[#c7c7cc]">{children}</div>
-    </section>
-  );
-}
-
-function Acciones({ carrito = false }: { carrito?: boolean }) {
-  return (
-    <div className="mt-8 flex flex-wrap gap-3">
-      {carrito && (
-        <Link
-          href="/carrito"
-          className="rounded-full bg-accent px-6 py-3 text-[17px] font-medium text-white hover:bg-accent-press"
-        >
-          Ir a mi carrito
-        </Link>
-      )}
-      <Link
-        href="/catalogo"
-        className="rounded-full bg-white/10 px-6 py-3 text-[17px] font-medium text-white hover:bg-white/15"
-      >
-        Ver catálogo
-      </Link>
-    </div>
-  );
 }
 
 function Detalle({ pedido }: { pedido: PedidoPublico }) {

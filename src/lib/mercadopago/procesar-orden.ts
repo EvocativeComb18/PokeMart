@@ -53,7 +53,8 @@ const RECONOCIDOS = new Set<string>(["pagado", "pagado_tras_vencer", "ya_pagado"
 // resultado. Si leer el total falla, se registra igual sin ese dato.
 async function diagnosticar(
   orden: OrdenMp,
-  resultado: string,
+  // Etiqueta propia (sin llamar a la base) o respuesta EXACTA de confirmar_pago.
+  resultado: { propio: string } | { confirmarPago: string },
   pedidoId: string | null,
   deps: DependenciasOrden,
 ): Promise<void> {
@@ -75,7 +76,9 @@ async function diagnosticar(
     moneda_mxn: orden.moneda === "MXN" ? "si" : "no",
     con_monto: orden.totalPagadoCentavos !== null ? "si" : "no",
     monto_coincide: coincide,
-    resultado,
+    ...("propio" in resultado
+      ? { resultado: resultado.propio }
+      : { confirmar_pago: resultado.confirmarPago }),
   });
 }
 
@@ -111,7 +114,7 @@ export async function procesarOrden(
   const referencia = orden.externalReference?.toLowerCase() ?? null;
   if (!referencia || !esUuid(referencia)) {
     registrarInfo("pagos", { orden: ordenId, resultado: "referencia_invalida" });
-    await diagnosticar(orden, "referencia_invalida", null, deps);
+    await diagnosticar(orden, { propio: "referencia_invalida" }, null, deps);
     return { estado: "referencia_invalida", pedidoId: null, orden: estadoOrden };
   }
 
@@ -119,7 +122,7 @@ export async function procesarOrden(
   const esperado = opciones.pedidoEsperado;
   if (typeof esperado === "string" && esperado.toLowerCase() !== referencia) {
     registrarInfo("pagos", { orden: ordenId, resultado: "no_coincide" });
-    await diagnosticar(orden, "no_coincide", null, deps);
+    await diagnosticar(orden, { propio: "no_coincide" }, null, deps);
     return { estado: "no_coincide", pedidoId: null, orden: estadoOrden };
   }
 
@@ -130,8 +133,13 @@ export async function procesarOrden(
     montoCentavos: orden.totalPagadoCentavos,
     moneda: orden.moneda,
   });
-  registrarInfo("pagos", { pedido: referencia, orden: ordenId, resultado });
-  if (!RECONOCIDOS.has(resultado)) await diagnosticar(orden, resultado, referencia, deps);
+  // confirmar_pago= es el texto EXACTO que devolvió la función de la base
+  // (pagado, ya_pagado, no_aprobado...); resultado= solo se usa para las
+  // etiquetas propias de este archivo, cuando no se llegó a llamar a la base.
+  registrarInfo("pagos", { pedido: referencia, orden: ordenId, confirmar_pago: resultado });
+  if (!RECONOCIDOS.has(resultado)) {
+    await diagnosticar(orden, { confirmarPago: resultado }, referencia, deps);
+  }
 
   // Liberación perezosa de otros pedidos vencidos (si falla, solo se registra).
   await deps.liberarPedidosVencidos();

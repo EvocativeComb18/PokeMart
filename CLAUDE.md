@@ -25,7 +25,7 @@ Fuera de alcance: otros vendedores, comisiones, verificación de vendedores, pre
 
 ## Pendientes antes de lanzar
 ### Requisitos de lanzamiento
-- **Límite de peticiones por IP** en el checkout (`crearPedidoYPagar`), en `cotizarCarrito` y en /checkout/resultado (cada visita consulta a Mercado Pago). Es requisito para lanzar: el límite de 2 pedidos sin pagar por correo y por teléfono no frena bots (pueden inventar correos y teléfonos y apartar todo el stock).
+- **Límite de peticiones por IP** en el checkout (`crearPedidoYPagar`), en `cotizarCarrito`, en /checkout/resultado (cada visita consulta a Mercado Pago) y en `consultarEstadoPago` (la espera de la página de resultado; hoy solo la frena un mínimo de 15 s por pedido en la memoria de cada servidor). Es requisito para lanzar: el límite de 2 pedidos sin pagar por correo y por teléfono no frena bots (pueden inventar correos y teléfonos y apartar todo el stock).
 - **Pruebas reales con URL pública** (despliegue de vista previa en Vercel o túnel), con un usuario vendedor de prueba y un comprador de prueba:
   - que llegue el webhook real (evento "Order (Mercado Pago)") y su firma coincida. El formato del texto firmado se tomó del SDK oficial de Node. **Confirmar si `data.id` (alfanumérico, "ORD01...") se firma tal cual o en minúsculas**: hoy `firma.ts` acepta los dos; dejar solo el correcto;
   - si Mercado Pago agrega `order_id` al regresar a /checkout/resultado (si no, se usa la orden guardada para `?pedido=`);
