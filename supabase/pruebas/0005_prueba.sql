@@ -52,6 +52,8 @@ declare
     'HTTPS://WWW.MERCADOPAGO.COM.MX/',
     'https://www.mercadopago.com.mx/"><script>',
     'https://mercadopago.co/x',
+    'https://www.mercadopago.com.ru/x',
+    'https://mercadopago.com.xx/x',
     ''];
   v_c1 jsonb := jsonb_build_object(
     'nombre', 'Prueba Cinco', 'email', 'p5.uno@example.com', 'telefono', '5500000051',
@@ -82,27 +84,29 @@ begin
          || ' 1. enlaces https de Mercado Pago aceptados (' || v_n || '/' || array_length(v_buenas, 1) || ')' || E'\n';
 
   -- 2. DEBE FALLAR: http, usuario (@), dominio pegado, otro dominio, puerto,
-  --    espacios, comillas, mayúsculas, vacío...
+  --    espacios, comillas, mayúsculas, país que no es de Mercado Pago (.ru,
+  --    .xx), vacío...
   select count(*) into v_n from unnest(v_malas) as u where not public.es_url_checkout_mp(u);
   v_ok := not coalesce(public.es_url_checkout_mp(null), false);
   r := r || case when v_n = array_length(v_malas, 1) and v_ok then 'OK   ' else 'FALLA' end
-         || ' 2. enlaces falsos rechazados, incluidos mercadopago.com@evil.com, evilmercadopago.com y http:// ('
+         || ' 2. enlaces falsos rechazados, incluidos mercadopago.com@evil.com, evilmercadopago.com, http://, .com.ru y .com.xx ('
          || v_n || '/' || array_length(v_malas, 1) || ' + null)' || E'\n';
 
-  -- 3. DEBE FALLAR: registrar_orden con los tres enlaces pedidos; no guarda nada.
+  -- 3. DEBE FALLAR: registrar_orden con 5 enlaces falsos; no guarda nada.
   v_n := 0;
   foreach v_url in array array['https://mercadopago.com@evil.com/', 'https://evilmercadopago.com/',
-                               'http://www.mercadopago.com.mx/x'] loop
+                               'http://www.mercadopago.com.mx/x', 'https://www.mercadopago.com.ru/x',
+                               'https://mercadopago.com.xx/x'] loop
     begin
       perform public.registrar_orden(v_p2, 'ORD05P2', v_url);
     exception when raise_exception then
       if sqlerrm = 'datos_invalidos' then v_n := v_n + 1; end if;
     end;
   end loop;
-  r := r || case when v_n = 3
+  r := r || case when v_n = 5
                   and (select mp_orden_id is null and mp_checkout_url is null from public.pedidos where id = v_p2)
              then 'OK   ' else 'FALLA' end
-         || ' 3. registrar_orden rechaza los 3 enlaces falsos y no guarda nada (' || v_n || '/3)' || E'\n';
+         || ' 3. registrar_orden rechaza los 5 enlaces falsos y no guarda nada (' || v_n || '/5)' || E'\n';
 
   -- 4. registrar_orden válido guarda la orden y el enlace.
   v_ok := public.registrar_orden(v_p1, 'ORD05P1', v_url_buena);

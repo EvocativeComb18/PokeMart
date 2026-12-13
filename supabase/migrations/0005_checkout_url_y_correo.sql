@@ -6,7 +6,8 @@
 -- Qué cambia:
 -- 1. es_url_checkout_mp(texto): regla ESTRICTA para el enlace de pago de
 --    Mercado Pago. Solo https, solo dominios mercadopago.com o
---    mercadopago.com.xx (con o sin subdominio), sin usuario (@), sin puerto
+--    mercadopago.com.(ar|br|cl|co|mx|pe|uy|ve) (con o sin subdominio), sin
+--    usuario (@), sin puerto
 --    y solo caracteres válidos de URL. La usan el CHECK y registrar_orden.
 -- 2. Columna mp_checkout_url (enlace para "Completar pago").
 -- 3. registrar_orden(pedido, orden_id, checkout_url): guarda las dos cosas
@@ -34,9 +35,11 @@ begin;
 -- Acepta:   https://www.mercadopago.com.mx/checkout/v1/redirect?pref_id=...
 -- Rechaza:  http://..., https://mercadopago.com@evil.com/,
 --           https://evilmercadopago.com/, https://www.mercadopago.com.mx.evil.com/,
---           https://www.mercadopago.com.mx:8443/, espacios, comillas, "\", etc.
+--           https://www.mercadopago.com.mx:8443/, https://www.mercadopago.com.ru/,
+--           https://mercadopago.com.xx/, espacios, comillas, "\", etc.
 -- Cómo: después de "https://" viene el nombre del sitio, que debe terminar
--- EXACTAMENTE en mercadopago.com o mercadopago.com.xx; justo después solo
+-- EXACTAMENTE en mercadopago.com o mercadopago.com.<país de Mercado Pago>
+-- (ar, br, cl, co, mx, pe, uy, ve); justo después solo
 -- puede venir "/" (o nada). Así "@", ":" (puerto) u otro dominio pegado no
 -- caben. El resto solo admite caracteres de URL (RFC 3986), sin "@",
 -- comillas, corchetes, espacios ni "\".
@@ -48,11 +51,11 @@ set search_path = ''
 as $$
   select p_url is not null
      and char_length(p_url) <= 2048
-     and p_url ~ '^https://([a-z0-9-]{1,63}\.)*mercadopago\.com(\.[a-z]{2})?(/[A-Za-z0-9._~:/?#!$&()*+,;=%-]*)?$';
+     and p_url ~ '^https://([a-z0-9-]{1,63}\.)*mercadopago\.com(\.(ar|br|cl|co|mx|pe|uy|ve))?(/[A-Za-z0-9._~:/?#!$&()*+,;=%-]*)?$';
 $$;
 
 comment on function public.es_url_checkout_mp(text) is
-  'true si el texto es un enlace https de Mercado Pago (mercadopago.com o mercadopago.com.xx), sin usuario ni puerto.';
+  'true si el texto es un enlace https de Mercado Pago (mercadopago.com o mercadopago.com.ar/br/cl/co/mx/pe/uy/ve), sin usuario ni puerto.';
 
 -- ════════════════════════════════════════════════════════════════════════
 -- 2. Columnas nuevas
