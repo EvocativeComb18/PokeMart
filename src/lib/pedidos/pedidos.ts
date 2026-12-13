@@ -8,6 +8,7 @@ import "server-only";
 
 import type { LineaCarrito } from "@/lib/carrito/reglas";
 import { costoEnvioCentavos } from "@/lib/envio";
+import { esUrlCheckoutMp } from "@/lib/mercadopago/api";
 import { registrarError } from "@/lib/registro";
 import { clienteServicio } from "@/lib/supabase/servicio";
 import type { Tipo } from "@/types/producto";
@@ -60,11 +61,17 @@ export async function crearPedido(
   return { ok: true, pedidoId: data };
 }
 
-// Guarda el id de la orden de Mercado Pago (una sola vez).
-export async function registrarOrden(pedidoId: string, ordenId: string): Promise<boolean> {
+// Guarda el id de la orden de Mercado Pago y su enlace de pago (una sola
+// vez, solo si el pedido sigue pendiente). La base vuelve a validar el enlace.
+export async function registrarOrden(
+  pedidoId: string,
+  ordenId: string,
+  checkoutUrl: string,
+): Promise<boolean> {
   const { data, error } = await clienteServicio().rpc("registrar_orden", {
     p_pedido: pedidoId,
     p_orden_id: ordenId,
+    p_checkout_url: checkoutUrl,
   });
   if (error) {
     registrarError("pedidos/registrar_orden", error, { pedido: pedidoId, orden: ordenId });
@@ -73,11 +80,17 @@ export async function registrarOrden(pedidoId: string, ordenId: string): Promise
   return data === true;
 }
 
-export async function cancelarPedidoPendiente(pedidoId: string): Promise<void> {
-  const { error } = await clienteServicio().rpc("cancelar_pedido_pendiente", {
+// Cancela un pedido pendiente y devuelve su stock.
+// true: se canceló; false: ya no estaba pendiente; null: la base falló.
+export async function cancelarPedidoPendiente(pedidoId: string): Promise<boolean | null> {
+  const { data, error } = await clienteServicio().rpc("cancelar_pedido_pendiente", {
     p_pedido: pedidoId,
   });
-  if (error) registrarError("pedidos/cancelar", error, { pedido: pedidoId });
+  if (error) {
+    registrarError("pedidos/cancelar", error, { pedido: pedidoId });
+    return null;
+  }
+  return data === true;
 }
 
 // ── Leer (sin datos personales) ─────────────────────────────────────────
@@ -217,4 +230,89 @@ export async function confirmarPago(datos: {
     throw new Error("Respuesta inesperada al confirmar el pago.");
   }
   return data as ResultadoPago;
+}
+
+// ── Pedido pendiente (aviso, "Completar pago", límite) ─────────────────
+// Margen: un pedido que vence en menos de esto ya no se ofrece para pagar
+// (la orden de Mercado Pago vence antes que el pedido).
+export const MARGEN_PENDIENTE_MS = 60_000;
+
+export type PedidoPendiente = {
+  id: string;
+  numero: number;
+  venceEn: string;
+  // Minutos que faltan para que venza (redondeado hacia arriba, mínimo 1).
+  minutos: number;
+  ordenId: string;
+  // Enlace de pago guardado, revisado otra vez con la regla de la base.
+  checkoutUrl: string;
+};
+
+type FilaPendiente = {
+  id: string;
+  numero: number;
+  estado: EstadoPedido;
+  vence_en: string;
+  mp_orden_id: string | null;
+  mp_checkout_url: string | null;
+  email: string;
+  telefono: string;
+};
+
+async function leerPendiente(pedidoId: string): Promise<FilaPendiente | null> {
+  const { data, error } = await clienteServicio()
+    .from("pedidos")
+    .select("id, numero, estado, vence_en, mp_orden_id, mp_checkout_url, email, telefono")
+    .eq("id", pedidoId)
+    .returns<FilaPendiente[]>()
+    .maybeSingle();
+  if (error) {
+    registrarError("pedidos/obtener_pendiente", error, { pedido: pedidoId });
+    throw new Error("No se pudo leer el pedido.");
+  }
+  return data ?? null;
+}
+
+function comoPendiente(fila: FilaPendiente | null, ahoraMs: number): PedidoPendiente | null {
+  if (!fila || fila.estado !== "pendiente_pago") return null;
+  const restante = Date.parse(fila.vence_en) - ahoraMs;
+  if (!Number.isFinite(restante) || restante <= MARGEN_PENDIENTE_MS) return null;
+  if (!fila.mp_orden_id || !esUrlCheckoutMp(fila.mp_checkout_url)) return null;
+  return {
+    id: fila.id,
+    numero: fila.numero,
+    venceEn: fila.vence_en,
+    minutos: Math.max(1, Math.ceil(restante / 60_000)),
+    ordenId: fila.mp_orden_id,
+    checkoutUrl: fila.mp_checkout_url,
+  };
+}
+
+// true si a un pedido con este vence_en todavía le queda tiempo para pagar.
+export function quedaTiempoParaPagar(venceEn: string, ahoraMs: number = Date.now()): boolean {
+  return Date.parse(venceEn) - ahoraMs > MARGEN_PENDIENTE_MS;
+}
+
+// El pedido, si sigue pendiente, no ha vencido y tiene un enlace de pago
+// válido. null en cualquier otro caso. Sin datos personales.
+export async function obtenerPedidoPendiente(
+  pedidoId: string,
+  ahoraMs: number = Date.now(),
+): Promise<PedidoPendiente | null> {
+  return comoPendiente(await leerPendiente(pedidoId), ahoraMs);
+}
+
+// Igual, pero solo si el pedido es del mismo correo o teléfono que se
+// escribió en el checkout (para el mensaje de limite_pendientes). El correo
+// y el teléfono solo se COMPARAN aquí; nunca se devuelven ni se registran.
+export async function obtenerPedidoPendienteDeContacto(
+  pedidoId: string,
+  contacto: { email: string; telefono: string },
+  ahoraMs: number,
+): Promise<PedidoPendiente | null> {
+  const fila = await leerPendiente(pedidoId);
+  if (!fila) return null;
+  const mismo =
+    fila.email === contacto.email.trim().toLowerCase() || fila.telefono === contacto.telefono.trim();
+  return mismo ? comoPendiente(fila, ahoraMs) : null;
 }

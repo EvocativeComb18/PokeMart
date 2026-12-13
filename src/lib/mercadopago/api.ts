@@ -1,9 +1,10 @@
 import "server-only";
 
 // Cliente mínimo de la API de Orders de Mercado Pago (Checkout Pro vía
-// Orders), con fetch y sin el SDK. Solo dos llamadas:
-// - POST /v1/orders        (crear la orden y obtener su checkout_url)
-// - GET  /v1/orders/{id}   (consultar la orden y su estado)
+// Orders), con fetch y sin el SDK. Solo tres llamadas:
+// - POST /v1/orders              (crear la orden y obtener su checkout_url)
+// - GET  /v1/orders/{id}         (consultar la orden y su estado)
+// - POST /v1/orders/{id}/cancel  (cancelar una orden que aún no se paga)
 //
 // El access token sale de MERCADOPAGO_ACCESS_TOKEN y solo viaja en el header
 // Authorization hacia api.mercadopago.com. Nunca se registra.
@@ -14,7 +15,7 @@ import "server-only";
 // decimales o ninguno ("129.90"); los ids de orden tienen letras y números
 // ("ORD01J49MMW3SSBK5PSV3DFR32959").
 
-import { EXCLUIR_PAGOS_DIFERIDOS, VIGENCIA_PEDIDO_MINUTOS } from "@/lib/pedidos/reglas";
+import { EXCLUIR_PAGOS_DIFERIDOS } from "@/lib/pedidos/reglas";
 import { registrarError } from "@/lib/registro";
 
 const API = "https://api.mercadopago.com";
@@ -45,14 +46,33 @@ export function urlDelSitio(): URL {
   return url;
 }
 
-// El checkout de Mercado Pago siempre está en un dominio suyo.
-function esDominioMercadoPago(enlace: string): boolean {
-  try {
-    const url = new URL(enlace);
-    return url.protocol === "https:" && /(^|\.)mercadopago\.com(\.[a-z]{2})?$/.test(url.hostname);
-  } catch {
-    return false;
-  }
+// Enlace de pago (checkout_url) de Mercado Pago. MISMA regla que
+// es_url_checkout_mp en 0005_checkout_url_y_correo.sql: solo https, el sitio
+// termina exactamente en mercadopago.com o mercadopago.com.<país de Mercado
+// Pago>, sin usuario ni puerto, y solo caracteres de URL. Si cambia una,
+// cambiar la otra.
+const URL_CHECKOUT_MP =
+  /^https:\/\/([a-z0-9-]{1,63}\.)*mercadopago\.com(\.(ar|br|cl|co|mx|pe|uy|ve))?(\/[A-Za-z0-9._~:/?#!$&()*+,;=%-]*)?$/;
+
+export function esUrlCheckoutMp(enlace: unknown): enlace is string {
+  return typeof enlace === "string" && enlace.length <= 2048 && URL_CHECKOUT_MP.test(enlace);
+}
+
+// ── Vencimiento de la orden ─────────────────────────────────────────────
+// La orden NUNCA debe vencer después que el pedido (cuando se libera el
+// stock). Se calcula desde vence_en del pedido guardado: minutos completos
+// que faltan, menos un margen por la diferencia de relojes y el tiempo de la
+// petición. Si falta muy poco, no se crea la orden (null).
+const MARGEN_VENCIMIENTO_MS = 60_000;
+const MINIMO_MINUTOS_ORDEN = 5;
+
+export function vencimientoOrden(venceEn: string, ahoraMs: number): string | null {
+  const vence = Date.parse(venceEn);
+  if (!Number.isFinite(vence)) return null;
+  const minutos = Math.floor((vence - ahoraMs - MARGEN_VENCIMIENTO_MS) / 60_000);
+  if (minutos < MINIMO_MINUTOS_ORDEN) return null;
+  // Duración ISO 8601 (la orden vence ese tiempo después de crearse).
+  return `PT${minutos}M`;
 }
 
 // ── Montos: centavos <-> texto, sin pasar por números con decimales ─────
@@ -90,11 +110,19 @@ export async function crearOrden(datos: {
   items: ItemOrden[];
   totalCentavos: number;
   emailComprador: string;
+  // vence_en del pedido guardado (ISO). La orden vence antes que él.
+  venceEn: string;
 }): Promise<ResultadoCrearOrden> {
   // El total debe ser exactamente la suma de los items (regla de Orders).
   const suma = datos.items.reduce((s, i) => s + i.precioUnitarioCentavos * i.cantidad, 0);
   if (suma !== datos.totalCentavos) {
     registrarError("mercadopago/crear_orden/total_no_cuadra", undefined, { pedido: datos.pedidoId });
+    return { ok: false, motivo: "error" };
+  }
+
+  const expiracion = vencimientoOrden(datos.venceEn, Date.now());
+  if (!expiracion) {
+    registrarError("mercadopago/crear_orden/sin_tiempo", undefined, { pedido: datos.pedidoId });
     return { ok: false, motivo: "error" };
   }
 
@@ -126,8 +154,8 @@ export async function crearOrden(datos: {
       unit_price: centavosATexto(i.precioUnitarioCentavos),
       external_code: i.codigo.slice(0, 30),
     })),
-    // La orden vence a la misma hora que el pedido (cuando se libera el stock).
-    expiration_time: `PT${VIGENCIA_PEDIDO_MINUTOS}M`,
+    // La orden vence ANTES que el pedido (cuando se libera el stock).
+    expiration_time: expiracion,
     config: {
       online,
       ...(EXCLUIR_PAGOS_DIFERIDOS && {
@@ -173,8 +201,7 @@ export async function crearOrden(datos: {
   if (
     typeof ordenId !== "string" ||
     !ID_MP.test(ordenId) ||
-    typeof checkoutUrl !== "string" ||
-    !esDominioMercadoPago(checkoutUrl) ||
+    !esUrlCheckoutMp(checkoutUrl) ||
     d?.external_reference !== datos.pedidoId
   ) {
     registrarError("mercadopago/crear_orden/respuesta_inesperada", undefined, {
@@ -230,4 +257,46 @@ export async function obtenerOrden(ordenId: string): Promise<OrdenMp | null> {
     moneda: typeof d.currency === "string" && /^[A-Z]{3}$/.test(d.currency) ? d.currency : null,
     externalReference: typeof d.external_reference === "string" ? d.external_reference : null,
   };
+}
+
+// ── Cancelar orden ──────────────────────────────────────────────────────
+// Solo se pueden cancelar órdenes "created" o "action_required" (aún sin
+// pagar). Respuestas:
+// - cancelada : 200, Mercado Pago la canceló.
+// - no_existe : 404.
+// - conflicto : 409 (ya pagada, en proceso o ya cancelada). Quien llama debe
+//               CONSULTAR la orden para saber qué pasó.
+// - error     : red, tiempo agotado, 429, 5xx u otra respuesta. No se sabe
+//               si se canceló: quien llama NO debe cancelar el pedido.
+export type ResultadoCancelarOrden = "cancelada" | "no_existe" | "conflicto" | "error";
+
+export async function cancelarOrden(ordenId: string, pedidoId: string): Promise<ResultadoCancelarOrden> {
+  if (!ID_MP.test(ordenId)) return "error";
+  let respuesta: Response;
+  try {
+    respuesta = await fetch(`${API}/v1/orders/${encodeURIComponent(ordenId)}/cancel`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${token()}`,
+        // Un reintento del mismo pedido no hace otra cancelación.
+        "X-Idempotency-Key": `cancelar-${pedidoId}`,
+      },
+      cache: "no-store",
+      signal: AbortSignal.timeout(LIMITE_MS),
+    });
+  } catch (error) {
+    registrarError("mercadopago/cancelar_orden/red", error, { pedido: pedidoId, orden: ordenId });
+    return "error";
+  }
+  // El cuerpo no se usa (puede traer datos del comprador).
+  await respuesta.body?.cancel().catch(() => {});
+  if (respuesta.status === 200) return "cancelada";
+  if (respuesta.status === 404) return "no_existe";
+  if (respuesta.status === 409) return "conflicto";
+  registrarError("mercadopago/cancelar_orden", undefined, {
+    http: respuesta.status,
+    pedido: pedidoId,
+    orden: ordenId,
+  });
+  return "error";
 }

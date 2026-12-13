@@ -1,0 +1,123 @@
+"use client";
+
+// Piezas del pedido pendiente en el navegador:
+// - BotonCompletarPago: manda a pagar el pedido al enlace GUARDADO en la base
+//   (lo decide el servidor; aquí solo viaja el uuid).
+// - AvisoPedidoPendienteCliente: el aviso "Tienes un pedido sin pagar" con
+//   Completar pago y Cancelar pedido. Los datos (número y minutos) los manda
+//   el servidor. El mensaje de la cancelación se queda visible aunque el
+//   aviso ya no tenga pedido (el servidor vuelve a pintar la página al borrar
+//   la cookie).
+
+import Link from "next/link";
+import { useActionState, useState } from "react";
+import {
+  cancelarPedido,
+  completarPago,
+  type EstadoCancelar,
+  type EstadoCompletar,
+} from "@/app/checkout/pendiente-acciones";
+
+const BOTON_PRINCIPAL =
+  "rounded-full bg-accent px-5 py-2.5 text-[15px] font-medium text-white hover:bg-accent-press disabled:opacity-60";
+const BOTON_SECUNDARIO =
+  "rounded-full bg-white/10 px-5 py-2.5 text-[15px] font-medium text-white hover:bg-white/15 disabled:opacity-60";
+
+export function BotonCompletarPago({ pedidoId }: { pedidoId: string }) {
+  const [estado, enviar, enviando] = useActionState<EstadoCompletar, FormData>(completarPago, {});
+  return (
+    <form action={enviar} className="inline-flex flex-col gap-2">
+      <input type="hidden" name="pedido" value={pedidoId} />
+      <button type="submit" disabled={enviando} className={BOTON_PRINCIPAL}>
+        {enviando ? "Abriendo Mercado Pago…" : "Completar pago"}
+      </button>
+      {estado.error && (
+        <p role="alert" className="text-[13px] text-[#ff6961]">
+          {estado.error}
+        </p>
+      )}
+    </form>
+  );
+}
+
+export type DatosAviso = { pedidoId: string; numero: number; minutos: number };
+
+function textoCancelacion(
+  resultado: NonNullable<EstadoCancelar["resultado"]>,
+  numero: number,
+): string {
+  switch (resultado) {
+    case "cancelado":
+      return `Cancelamos tu pedido #${numero} y liberamos sus piezas.`;
+    case "ya_pagado":
+      return `Tu pedido #${numero} ya estaba pagado, así que no lo cancelamos.`;
+    case "revision":
+      return `Recibimos un pago para tu pedido #${numero} y lo estamos revisando. No lo cancelamos; no vuelvas a pagar.`;
+    case "en_proceso":
+      return `Tu pago del pedido #${numero} se está procesando, así que no lo cancelamos. No vuelvas a pagar; revisa el estado en unos minutos.`;
+    case "no_existe":
+      return "No encontramos ese pedido.";
+    case "no_autorizado":
+      return "No pudimos cancelar este pedido desde aquí.";
+    default:
+      return "No pudimos cancelar ahora, intenta en un momento.";
+  }
+}
+
+export function AvisoPedidoPendienteCliente({ datos }: { datos: DatosAviso | null }) {
+  const [estado, enviar, enviando] = useActionState<EstadoCancelar, FormData>(cancelarPedido, {});
+  // El último pedido mostrado, para el mensaje aunque el aviso ya no tenga datos.
+  const [ultimo, setUltimo] = useState(datos);
+  if (datos && datos.pedidoId !== ultimo?.pedidoId) setUltimo(datos);
+  const mostrado = datos ?? ultimo;
+
+  if (!mostrado) return null;
+  // Sin pedido pendiente y sin nada que contar: no se muestra nada.
+  if (!datos && !estado.resultado) return null;
+
+  const conEnlaceResultado =
+    estado.resultado === "ya_pagado" ||
+    estado.resultado === "en_proceso" ||
+    estado.resultado === "revision";
+
+  return (
+    <section
+      aria-label="Pedido sin pagar"
+      className="mt-6 rounded-[22px] border border-accent/30 bg-accent/10 p-5 text-[15px]"
+    >
+      {datos && (
+        <>
+          <p className="text-[17px] font-semibold">
+            Tienes un pedido sin pagar (#{datos.numero}). Vence en {datos.minutos}{" "}
+            {datos.minutos === 1 ? "minuto" : "minutos"}.
+          </p>
+          <p className="mt-1 text-[#c7c7cc]">
+            Sus piezas están apartadas para ti. Si no lo pagas a tiempo, se liberan solas.
+          </p>
+          <div className="mt-4 flex flex-wrap items-start gap-3">
+            <BotonCompletarPago pedidoId={datos.pedidoId} />
+            <form action={enviar}>
+              <input type="hidden" name="pedido" value={datos.pedidoId} />
+              <button type="submit" disabled={enviando} className={BOTON_SECUNDARIO}>
+                {enviando ? "Cancelando…" : "Cancelar pedido"}
+              </button>
+            </form>
+          </div>
+        </>
+      )}
+      {estado.resultado && (
+        <p role="status" className={datos ? "mt-4" : ""}>
+          {textoCancelacion(estado.resultado, mostrado.numero)}{" "}
+          {conEnlaceResultado && (
+            <Link
+              href={`/checkout/resultado?pedido=${mostrado.pedidoId}`}
+              className="text-accent hover:underline"
+            >
+              Ver estado del pedido
+            </Link>
+          )}
+        </p>
+      )}
+    </section>
+  );
+}

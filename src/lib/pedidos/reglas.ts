@@ -2,7 +2,8 @@
 // Deben coincidir con los CHECK y constantes de supabase/migrations/0003_pedidos.sql.
 
 // Minutos que un pedido aparta las piezas mientras se paga. La orden de
-// Mercado Pago vence a la misma hora (expiration_time).
+// Mercado Pago vence un poco ANTES: se calcula desde vence_en del pedido
+// (vencimientoOrden en src/lib/mercadopago/api.ts).
 export const VIGENCIA_PEDIDO_MINUTOS = 30; // VIGENCIA PROVISIONAL, CONFIRMAR CON JAVI
 
 // Excluir pagos en efectivo (OXXO, etc.) y transferencias en cajero: se

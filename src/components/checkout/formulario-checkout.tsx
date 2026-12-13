@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useActionState, useEffect, useState, useSyncExternalStore } from "react";
 import { cotizarCarrito } from "@/app/carrito/acciones";
 import { crearPedidoYPagar, type EstadoCheckout } from "@/app/checkout/acciones";
+import { BotonCompletarPago } from "@/components/checkout/pedido-pendiente";
 import { reemplazar, useCarrito } from "@/lib/carrito/almacen";
 import type { Cotizacion } from "@/lib/carrito/cotizar";
 import { formatoMXN } from "@/lib/dinero";
@@ -80,9 +81,7 @@ export function FormularioCheckout() {
 
   return (
     <div className="mt-6 grid gap-8 md:grid-cols-[minmax(0,1fr)_320px] md:items-start">
-      {/* key: después de cada respuesta del servidor el formulario se vuelve a
-          montar con lo que la persona escribió (ya limpio). */}
-      <form key={estado.intento} action={enviar} noValidate className="space-y-5">
+      <div className="space-y-5">
         {estado.error && (
           <div
             role="alert"
@@ -96,110 +95,122 @@ export function FormularioCheckout() {
             )}
           </div>
         )}
-
-        {/* Solo ids y cantidades. El servidor ignora cualquier otro dato. */}
-        <input type="hidden" name="carrito" value={JSON.stringify(carrito)} />
-
-        <fieldset className="space-y-4">
-          <legend className="text-[21px] font-semibold">Contacto</legend>
-          <CampoTexto campo="nombre" etiqueta="Nombre completo" autoComplete="name"
-            maxLength={LARGOS.nombre[1]} valor={valores.nombre} error={errores.nombre} />
-          <CampoTexto campo="email" etiqueta="Correo electrónico" tipo="email" autoComplete="email"
-            maxLength={LARGOS.email[1]} valor={valores.email} error={errores.email}
-            ayuda="Aquí te avisaremos del estado de tu pedido." />
-          <CampoTexto campo="telefono" etiqueta="Teléfono (10 dígitos)" tipo="tel"
-            autoComplete="tel-national" inputMode="tel" maxLength={20}
-            valor={valores.telefono} error={errores.telefono} />
-        </fieldset>
-
-        <fieldset className="space-y-4">
-          <legend className="text-[21px] font-semibold">Dirección de envío</legend>
-          <CampoTexto campo="calle_numero" etiqueta="Calle y número" autoComplete="address-line1"
-            maxLength={LARGOS.calle_numero[1]} valor={valores.calle_numero} error={errores.calle_numero} />
-          <CampoTexto campo="colonia" etiqueta="Colonia" autoComplete="address-line2"
-            maxLength={LARGOS.colonia[1]} valor={valores.colonia} error={errores.colonia} />
-          <div className="grid gap-4 sm:grid-cols-2">
-            <CampoTexto campo="codigo_postal" etiqueta="Código postal" autoComplete="postal-code"
-              inputMode="numeric" maxLength={5} valor={valores.codigo_postal} error={errores.codigo_postal} />
-            <CampoTexto campo="ciudad" etiqueta="Ciudad o municipio" autoComplete="address-level2"
-              maxLength={LARGOS.ciudad[1]} valor={valores.ciudad} error={errores.ciudad} />
+        {/* Fuera del formulario de datos: es otro formulario (no se pueden anidar). */}
+        {estado.pendiente && (
+          <div className="rounded-[18px] bg-surface p-4 text-[15px]">
+            <p>Puedes terminar de pagar tu pedido #{estado.pendiente.numero}:</p>
+            <div className="mt-3">
+              <BotonCompletarPago pedidoId={estado.pendiente.pedidoId} />
+            </div>
           </div>
-          <div>
-            <label htmlFor="estado_republica" className="block text-[15px] text-[#c7c7cc]">
-              Estado
-            </label>
-            <select
-              id="estado_republica"
-              name="estado_republica"
-              autoComplete="address-level1"
-              required
-              defaultValue={valores.estado_republica ?? ""}
-              aria-invalid={errores.estado_republica ? true : undefined}
-              aria-describedby={errores.estado_republica ? "error-estado_republica" : undefined}
-              className={claseCampo(Boolean(errores.estado_republica))}
-            >
-              <option value="" disabled>
-                Elige tu estado
-              </option>
-              {ESTADOS_REPUBLICA.map((e) => (
-                <option key={e} value={e}>
-                  {e}
+        )}
+        {/* key: después de cada respuesta del servidor el formulario se vuelve a
+            montar con lo que la persona escribió (ya limpio). */}
+        <form key={estado.intento} action={enviar} noValidate className="space-y-5">
+          {/* Solo ids y cantidades. El servidor ignora cualquier otro dato. */}
+          <input type="hidden" name="carrito" value={JSON.stringify(carrito)} />
+
+          <fieldset className="space-y-4">
+            <legend className="text-[21px] font-semibold">Contacto</legend>
+            <CampoTexto campo="nombre" etiqueta="Nombre completo" autoComplete="name"
+              maxLength={LARGOS.nombre[1]} valor={valores.nombre} error={errores.nombre} />
+            <CampoTexto campo="email" etiqueta="Correo electrónico" tipo="email" autoComplete="email"
+              maxLength={LARGOS.email[1]} valor={valores.email} error={errores.email}
+              ayuda="Aquí te avisaremos del estado de tu pedido." />
+            <CampoTexto campo="telefono" etiqueta="Teléfono (10 dígitos)" tipo="tel"
+              autoComplete="tel-national" inputMode="tel" maxLength={20}
+              valor={valores.telefono} error={errores.telefono} />
+          </fieldset>
+
+          <fieldset className="space-y-4">
+            <legend className="text-[21px] font-semibold">Dirección de envío</legend>
+            <CampoTexto campo="calle_numero" etiqueta="Calle y número" autoComplete="address-line1"
+              maxLength={LARGOS.calle_numero[1]} valor={valores.calle_numero} error={errores.calle_numero} />
+            <CampoTexto campo="colonia" etiqueta="Colonia" autoComplete="address-line2"
+              maxLength={LARGOS.colonia[1]} valor={valores.colonia} error={errores.colonia} />
+            <div className="grid gap-4 sm:grid-cols-2">
+              <CampoTexto campo="codigo_postal" etiqueta="Código postal" autoComplete="postal-code"
+                inputMode="numeric" maxLength={5} valor={valores.codigo_postal} error={errores.codigo_postal} />
+              <CampoTexto campo="ciudad" etiqueta="Ciudad o municipio" autoComplete="address-level2"
+                maxLength={LARGOS.ciudad[1]} valor={valores.ciudad} error={errores.ciudad} />
+            </div>
+            <div>
+              <label htmlFor="estado_republica" className="block text-[15px] text-[#c7c7cc]">
+                Estado
+              </label>
+              <select
+                id="estado_republica"
+                name="estado_republica"
+                autoComplete="address-level1"
+                required
+                defaultValue={valores.estado_republica ?? ""}
+                aria-invalid={errores.estado_republica ? true : undefined}
+                aria-describedby={errores.estado_republica ? "error-estado_republica" : undefined}
+                className={claseCampo(Boolean(errores.estado_republica))}
+              >
+                <option value="" disabled>
+                  Elige tu estado
                 </option>
-              ))}
-            </select>
-            {errores.estado_republica && (
-              <p id="error-estado_republica" className="mt-1 text-[13px] text-[#ff6961]">
-                {errores.estado_republica}
+                {ESTADOS_REPUBLICA.map((e) => (
+                  <option key={e} value={e}>
+                    {e}
+                  </option>
+                ))}
+              </select>
+              {errores.estado_republica && (
+                <p id="error-estado_republica" className="mt-1 text-[13px] text-[#ff6961]">
+                  {errores.estado_republica}
+                </p>
+              )}
+            </div>
+            <CampoTexto campo="referencias" etiqueta="Referencias (opcional)" requerido={false}
+              maxLength={LARGOS.referencias[1]} valor={valores.referencias} error={errores.referencias}
+              ayuda="Entre qué calles, color de la casa, etc." />
+          </fieldset>
+
+          <div>
+            <label className="flex items-start gap-3 text-[15px]">
+              <input
+                type="checkbox"
+                name="acepta_terminos"
+                required
+                aria-invalid={errores.terminos ? true : undefined}
+                aria-describedby={errores.terminos ? "error-terminos" : undefined}
+                className="mt-1 h-4 w-4 shrink-0 accent-accent"
+              />
+              <span>
+                Acepto los{" "}
+                <Link href="/terminos" target="_blank" className="text-accent hover:underline">
+                  Términos y condiciones
+                </Link>{" "}
+                y el{" "}
+                <Link href="/privacidad" target="_blank" className="text-accent hover:underline">
+                  Aviso de privacidad
+                </Link>
+                .
+              </span>
+            </label>
+            {errores.terminos && (
+              <p id="error-terminos" className="mt-1 text-[13px] text-[#ff6961]">
+                {errores.terminos}
               </p>
             )}
           </div>
-          <CampoTexto campo="referencias" etiqueta="Referencias (opcional)" requerido={false}
-            maxLength={LARGOS.referencias[1]} valor={valores.referencias} error={errores.referencias}
-            ayuda="Entre qué calles, color de la casa, etc." />
-        </fieldset>
 
-        <div>
-          <label className="flex items-start gap-3 text-[15px]">
-            <input
-              type="checkbox"
-              name="acepta_terminos"
-              required
-              aria-invalid={errores.terminos ? true : undefined}
-              aria-describedby={errores.terminos ? "error-terminos" : undefined}
-              className="mt-1 h-4 w-4 shrink-0 accent-accent"
-            />
-            <span>
-              Acepto los{" "}
-              <Link href="/terminos" target="_blank" className="text-accent hover:underline">
-                Términos y condiciones
-              </Link>{" "}
-              y el{" "}
-              <Link href="/privacidad" target="_blank" className="text-accent hover:underline">
-                Aviso de privacidad
-              </Link>
-              .
-            </span>
-          </label>
-          {errores.terminos && (
-            <p id="error-terminos" className="mt-1 text-[13px] text-[#ff6961]">
-              {errores.terminos}
-            </p>
-          )}
-        </div>
-
-        <button
-          type="submit"
-          disabled={enviando}
-          className="w-full rounded-full bg-accent px-6 py-3 text-[17px] font-medium text-white motion-safe:transition-colors hover:bg-accent-press disabled:cursor-wait disabled:opacity-60"
-        >
-          {enviando ? "Creando tu pedido…" : "Ir a pagar con Mercado Pago"}
-        </button>
-        <p className="text-[13px] text-muted">
-          Al continuar apartamos tus piezas por {VIGENCIA_PEDIDO_MINUTOS} minutos mientras
-          pagas. El pago se hace en el sitio de Mercado Pago; nosotros nunca vemos ni
-          guardamos los datos de tu tarjeta.
-        </p>
-      </form>
+          <button
+            type="submit"
+            disabled={enviando}
+            className="w-full rounded-full bg-accent px-6 py-3 text-[17px] font-medium text-white motion-safe:transition-colors hover:bg-accent-press disabled:cursor-wait disabled:opacity-60"
+          >
+            {enviando ? "Creando tu pedido…" : "Ir a pagar con Mercado Pago"}
+          </button>
+          <p className="text-[13px] text-muted">
+            Al continuar apartamos tus piezas por {VIGENCIA_PEDIDO_MINUTOS} minutos mientras
+            pagas. El pago se hace en el sitio de Mercado Pago; nosotros nunca vemos ni
+            guardamos los datos de tu tarjeta.
+          </p>
+        </form>
+      </div>
 
       <aside aria-label="Resumen del pedido" className="rounded-[22px] bg-surface p-6 md:sticky md:top-[72px]">
         <h2 className="text-[21px] font-semibold">Resumen</h2>

@@ -8,19 +8,24 @@
 // - El precio, el envío y el total NUNCA salen del navegador: crear_pedido
 //   los toma de la base y la orden se arma con el pedido ya guardado.
 // - La entrada se valida a mano y la base la vuelve a revisar.
-// - Límite en la base: 2 pedidos sin pagar por correo y por teléfono.
+// - Límite en la base: 2 pedidos sin pagar por correo y por teléfono. El
+//   mensaje solo da los minutos exactos si la cookie de ESTE navegador
+//   apunta a uno de esos pedidos (si no, no revela nada de pedidos ajenos).
 // - Pendiente antes de lanzar: límite de peticiones por IP (ver CLAUDE.md).
 // - Los errores se registran solo con su código y el id del pedido.
 
 import { redirect } from "next/navigation";
 import { crearOrden, type ItemOrden } from "@/lib/mercadopago/api";
+import { guardarCookiePedido, leerCookiePedido } from "@/lib/pedidos/cookie";
 import {
   cancelarPedidoPendiente,
   crearPedido,
   liberarPedidosVencidos,
+  obtenerPedidoPendienteDeContacto,
   obtenerPedidoPublico,
   registrarOrden,
 } from "@/lib/pedidos/pedidos";
+import { VIGENCIA_PEDIDO_MINUTOS } from "@/lib/pedidos/reglas";
 import {
   CAMPOS,
   validarCheckout,
@@ -37,12 +42,14 @@ export type EstadoCheckout = {
   valores?: Partial<DatosContacto>;
   // Mostrar el enlace "Revisar carrito" junto al error.
   revisarCarrito?: boolean;
+  // Pedido pendiente de este navegador (para "Completar pago" junto al error).
+  pendiente?: { pedidoId: string; numero: number };
 };
 
 const MENSAJES = {
   sin_stock:
     "Uno de los productos de tu carrito ya no tiene piezas suficientes. Revisa tu carrito.",
-  limite_pendientes: "Ya tienes pedidos sin pagar. Págalos o espera unos minutos.",
+  limite_pendientes: `Ya hay pedidos sin pagar con este correo o teléfono. Intenta de nuevo en máximo ${VIGENCIA_PEDIDO_MINUTOS} minutos.`,
   datos_invalidos: "Revisa tus datos e intenta de nuevo.",
   error: "No pudimos crear tu pedido. Intenta de nuevo en un momento.",
   mercadopago:
@@ -79,6 +86,9 @@ export async function crearPedidoYPagar(
     await liberarPedidosVencidos();
 
     const creado = await crearPedido(validado.lineas, validado.contacto);
+    if (!creado.ok && creado.motivo === "limite_pendientes") {
+      return { intento, ...(await mensajeLimite(validado.contacto)), valores };
+    }
     if (!creado.ok) {
       return {
         intento,
@@ -118,14 +128,18 @@ export async function crearPedidoYPagar(
         totalCentavos: pedido.totalCentavos,
         // Obligatorio en Orders. Es el correo que la persona escribió.
         emailComprador: validado.contacto.email,
+        // La orden vence antes que el pedido (se calcula desde vence_en).
+        venceEn: pedido.venceEn,
       });
       // 409 (llave de idempotencia repetida) u otro error: error controlado.
       // Se cancela el pedido y se devuelve el stock; no queda nada apartado.
       if (!orden.ok) throw new Error(`orden_${orden.motivo}`);
-      if (!(await registrarOrden(pedidoId, orden.ordenId))) {
+      if (!(await registrarOrden(pedidoId, orden.ordenId, orden.checkoutUrl))) {
         throw new Error("orden_no_registrada");
       }
       destino = orden.checkoutUrl;
+      // Este navegador recuerda el pedido (aviso, Completar pago, Cancelar).
+      await guardarCookiePedido(pedidoId);
     } catch (error) {
       registrarError("checkout/orden", error, { pedido: pedidoId });
       await cancelarPedidoPendiente(pedidoId);
@@ -138,4 +152,29 @@ export async function crearPedidoYPagar(
 
   // Fuera del try: redirect() funciona lanzando una señal especial.
   redirect(destino);
+}
+
+// Mensaje de limite_pendientes. Minutos exactos y "Completar pago" SOLO si la
+// cookie de este navegador apunta a un pedido pendiente del mismo correo o
+// teléfono; si no, el mensaje general (igual para todos).
+async function mensajeLimite(
+  contacto: DatosContacto,
+): Promise<Pick<EstadoCheckout, "error" | "pendiente">> {
+  try {
+    const pedidoId = await leerCookiePedido();
+    const propio = pedidoId
+      ? await obtenerPedidoPendienteDeContacto(pedidoId, contacto, Date.now())
+      : null;
+    if (propio) {
+      return {
+        error: `Ya tienes un pedido sin pagar (#${propio.numero}). Vence en ${propio.minutos} ${
+          propio.minutos === 1 ? "minuto" : "minutos"
+        }. Págalo o espera a que venza.`,
+        pendiente: { pedidoId: propio.id, numero: propio.numero },
+      };
+    }
+  } catch (error) {
+    registrarError("checkout/limite", error);
+  }
+  return { error: MENSAJES.limite_pendientes };
 }

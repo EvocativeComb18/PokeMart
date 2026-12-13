@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
+import { connection } from "next/server";
 import { Suspense } from "react";
 import { EsperarConfirmacion } from "@/components/checkout/esperar-confirmacion";
 import { Acciones, Mensaje } from "@/components/checkout/mensaje-resultado";
+import { CompletarSiFalta } from "@/components/checkout/completar-si-falta";
 import { VaciarCarrito } from "@/components/checkout/vaciar-carrito";
 import { CONTENEDOR } from "@/components/contenedor";
 import { formatoMXN } from "@/lib/dinero";
@@ -9,7 +11,11 @@ import { esUuid } from "@/lib/carrito/reglas";
 import { ID_MP } from "@/lib/mercadopago/api";
 import { casoResultado } from "@/lib/mercadopago/caso-resultado";
 import { procesarOrden, type ResultadoProceso } from "@/lib/mercadopago/procesar-orden";
-import { obtenerPedidoPublico, type PedidoPublico } from "@/lib/pedidos/pedidos";
+import {
+  obtenerPedidoPublico,
+  quedaTiempoParaPagar,
+  type PedidoPublico,
+} from "@/lib/pedidos/pedidos";
 import { registrarInfo } from "@/lib/registro";
 
 export const metadata: Metadata = {
@@ -55,6 +61,8 @@ async function Resultado({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const parametros = await searchParams;
+  // La hora se lee en cada petición (para saber si el pedido aún se puede pagar).
+  await connection();
   const ordenUrl = uno(parametros.order_id);
   const pedidoUrl = uno(parametros.pedido)?.toLowerCase();
   const referenciaUrl = uno(parametros.external_reference)?.toLowerCase();
@@ -111,6 +119,17 @@ async function Resultado({
 
   const mostrarDetalle = pedidoValido !== undefined && pedidoValido === pedido.id;
   const detalle = mostrarDetalle ? <Detalle pedido={pedido} /> : null;
+  // "Completar pago": solo con el uuid de ESTE pedido en la URL, si sigue
+  // pendiente, no ha vencido y Mercado Pago no canceló ni venció la orden. El
+  // servidor lo vuelve a revisar todo al pulsarlo.
+  const estadoOrden = proceso?.orden?.status;
+  const puedeCompletar =
+    mostrarDetalle &&
+    pedido.estado === "pendiente_pago" &&
+    quedaTiempoParaPagar(pedido.venceEn) &&
+    estadoOrden !== "canceled" &&
+    estadoOrden !== "expired";
+  const completar = puedeCompletar ? <CompletarSiFalta pedidoId={pedido.id} /> : null;
 
   if (caso === "pagado") {
     return (
@@ -141,6 +160,7 @@ async function Resultado({
         {pedido.estado === "pendiente_pago"
           ? "Tus piezas quedan apartadas unos minutos; puedes volver a intentarlo desde tu carrito."
           : "Las piezas de este pedido se liberaron; si quieres, vuelve a armar tu carrito."}
+        {completar}
         {detalle}
         <Acciones carrito />
       </Mensaje>
@@ -161,7 +181,14 @@ async function Resultado({
   // Pendiente, en proceso o sin poder consultar la orden. Si la URL trae el
   // uuid de este pedido, la página sigue consultando sola unos 2 minutos.
   if (mostrarDetalle) {
-    return <EsperarConfirmacion pedidoId={pedido.id} numero={pedido.numero} detalle={detalle} />;
+    return (
+      <EsperarConfirmacion
+        pedidoId={pedido.id}
+        numero={pedido.numero}
+        detalle={detalle}
+        puedeCompletar={puedeCompletar}
+      />
+    );
   }
   return (
     <Mensaje titulo="Estamos confirmando tu pago…">

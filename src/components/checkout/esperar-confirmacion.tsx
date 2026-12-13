@@ -13,6 +13,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { consultarEstadoPago } from "@/app/checkout/resultado/acciones";
 import type { CasoResultado } from "@/lib/mercadopago/caso-resultado";
+import { CompletarSiFalta } from "./completar-si-falta";
 import { Acciones, Mensaje } from "./mensaje-resultado";
 import { VaciarCarrito } from "./vaciar-carrito";
 
@@ -26,11 +27,15 @@ export function EsperarConfirmacion({
   pedidoId,
   numero,
   detalle,
+  puedeCompletar,
 }: {
   pedidoId: string;
   numero: number;
   detalle: ReactNode;
+  // El servidor decidió que el pedido aún se puede pagar (lo vuelve a revisar al pulsar).
+  puedeCompletar: boolean;
 }) {
+  const completar = puedeCompletar ? <CompletarSiFalta pedidoId={pedidoId} /> : null;
   const [vista, setVista] = useState<Vista>("confirmando");
   const inicio = useRef(0);
   const ultimaMp = useRef(0);
@@ -112,6 +117,7 @@ export function EsperarConfirmacion({
       return (
         <Mensaje titulo="El pago no se completó.">
           No se hizo ningún cargo. Puedes volver a intentarlo desde tu carrito.
+          {completar}
           {detalle}
           <Acciones carrito />
         </Mensaje>
@@ -138,6 +144,7 @@ export function EsperarConfirmacion({
         <Mensaje titulo="Tu pago está en proceso.">
           Si se acredita, te avisaremos por correo. Tu pedido es el #{numero}; no vuelvas a
           pagar.
+          {completar}
           {detalle}
           <Acciones />
         </Mensaje>
@@ -149,6 +156,7 @@ export function EsperarConfirmacion({
             Tu pedido #{numero} todavía no aparece como pagado. Esta página se actualiza sola;
             si ya pagaste, no vuelvas a pagar.
           </span>
+          {completar}
           {detalle}
         </Mensaje>
       );
