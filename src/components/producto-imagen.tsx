@@ -1,5 +1,6 @@
 import Image from "next/image";
 import type { CSSProperties } from "react";
+import { esFotoLocal } from "@/lib/fotos";
 import type { Tipo } from "@/types/producto";
 
 // Pares de colores para el dibujo de respaldo (cuando el producto no tiene foto).
@@ -19,14 +20,9 @@ function colorPara(slug: string) {
   return COLORES[suma % COLORES.length];
 }
 
-// Solo se aceptan fotos locales dentro de public/productos/ con extensión de
-// imagen (sin "..", sin URLs externas). Cualquier otra cosa usa el dibujo de
-// respaldo. Las fotos de Supabase Storage se habilitan en otro paso
-// (requiere images.remotePatterns, ver CLAUDE.md).
-const FOTO_LOCAL = /^\/productos\/(?!.*\.\.)[a-z0-9][a-z0-9._/-]*\.(jpe?g|png|webp|avif)$/i;
-export function esFotoLocal(ruta: string): boolean {
-  return FOTO_LOCAL.test(ruta);
-}
+// Regla de fotos en src/lib/fotos.ts. Cualquier otra cosa usa el dibujo de
+// respaldo.
+export { esFotoLocal } from "@/lib/fotos";
 
 type Props = {
   nombre: string;
