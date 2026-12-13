@@ -44,6 +44,12 @@ export default function PrivacidadPage() {
         </li>
       </ul>
       <p>
+        <strong>Datos técnicos:</strong> como cualquier sitio, nuestros servidores (Vercel)
+        registran la dirección IP y datos básicos de cada visita (fecha, página y navegador), para
+        operar el sitio y protegerlo contra abusos. <Pendiente>plazo de conservación de estos
+        registros y, si se agrega el límite de intentos por IP, mencionarlo aquí</Pendiente>
+      </p>
+      <p>
         <strong>No guardamos datos de tarjetas ni de cuentas bancarias:</strong> el pago se hace
         en el sitio de Mercado Pago. No pedimos datos personales sensibles.
       </p>
@@ -57,6 +63,7 @@ export default function PrivacidadPage() {
         <li>Enviar tu pedido a tu dirección y contactarte si hay algún problema con él.</li>
         <li>Atender aclaraciones, devoluciones y reembolsos.</li>
         <li>Cumplir obligaciones legales, fiscales y contables.</li>
+        <li>Mantener el sitio seguro y evitar abusos (por ejemplo, pedidos falsos).</li>
       </ul>
       <p>
         No usamos tus datos para publicidad ni los vendemos. <Pendiente>si en el futuro se
@@ -113,13 +120,17 @@ export default function PrivacidadPage() {
       <ul>
         <li>
           <strong>Carrito:</strong> se guarda en tu navegador (almacenamiento local) con los
-          productos y cantidades. No sale de tu navegador hasta que pides precios o haces un
-          pedido.
+          productos y cantidades. Al abrir el carrito o el pago, solo esos productos y cantidades
+          se envían a la tienda para calcular los precios.
         </li>
         <li>
           <strong>Cookie &quot;pokemart_pedido&quot;:</strong> guarda solo el número interno de tu
           último pedido durante 1 hora, para mostrarte el aviso de &quot;pedido sin pagar&quot; y
           dejarte completarlo o cancelarlo. No sirve para rastrearte ni para publicidad.
+        </li>
+        <li>
+          <strong>Cookies de sesión del panel de administración:</strong> solo para quienes
+          administran la tienda; los clientes no inician sesión.
         </li>
         <li>No usamos cookies de publicidad ni de analítica de terceros.</li>
       </ul>
@@ -128,7 +139,8 @@ export default function PrivacidadPage() {
       <p>
         Puedes pedir en cualquier momento <strong>acceder</strong> a tus datos,{" "}
         <strong>rectificarlos</strong> si están mal, <strong>cancelarlos</strong> (que los
-        borremos cuando ya no tengamos obligación de conservarlos) u <strong>oponerte</strong> a
+        borremos o los dejemos anónimos cuando ya no tengamos obligación de conservarlos) u{" "}
+        <strong>oponerte</strong> a
         algún uso. También puedes revocar tu consentimiento o pedir que limitemos el uso de tus
         datos.
       </p>

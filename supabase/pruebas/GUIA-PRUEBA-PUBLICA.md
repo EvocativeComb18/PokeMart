@@ -4,11 +4,15 @@ Para hacerla con calma. Todo es en **desarrollo**: proyecto de Supabase de
 desarrollo, usuario **vendedor de prueba** y usuario **comprador de prueba**
 de Mercado Pago. Ningún paso usa dinero real ni la cuenta real de Javi.
 
+Si aún no tienes cloudflared: `brew install cloudflared`.
+
 Reglas mientras pruebas:
 - No pegues claves en el chat ni en capturas. Las líneas del terminal que
   empiezan con `[pagos]`, `[webhook]`, `[correo`, `[mercadopago`,
   `[resultado` y `[pedidos` solo tienen ids y códigos: esas sí me las puedes
-  pegar.
+  pegar. Ojo: el id del pedido (uuid) permite ver la página de resultado de
+  ese pedido (productos y total, sin datos personales); compártelo solo
+  conmigo.
 - Si algo sale distinto a lo esperado, anota el número de prueba, la hora y
   copia las líneas del terminal de ese momento.
 
@@ -100,7 +104,7 @@ Para cada prueba: **qué hacer**, **qué debes ver** y **qué líneas buscar en 
 terminal**. Copia las líneas que se pidan.
 
 ### A. Pago aprobado con regreso automático
-1. Con la URL del túnel: agrega un producto al carrito → **Ir a pagar** →
+1. Con la URL del túnel: agrega un producto al carrito → **Continuar al pago** →
    llena los datos (usa un correo cualquiera; el correo real llega a
    `CORREO_REDIRIGIR_A`) → acepta términos → **Ir a pagar con Mercado Pago**.
 2. En Mercado Pago, inicia sesión con el **comprador de prueba** y paga con
@@ -157,7 +161,10 @@ terminal**. Copia las líneas que se pidan.
 4. Repite el tercer intento en **otro navegador** (sin la cookie).
 5. **Esperado:** "Ya hay pedidos sin pagar con este correo o teléfono.
    Intenta de nuevo en máximo 30 minutos." (sin minutos exactos).
-6. Cancela esos pedidos desde /carrito al terminar.
+6. Al terminar: desde /carrito solo puedes cancelar el **último** pedido de
+   ese navegador (la cookie recuerda uno). El otro se libera solo cuando
+   vence (unos 30 min) o puedes crear cada pedido en un navegador distinto y
+   cancelarlo ahí.
 
 ### E. Webhook con firma real y regla de minúsculas
 - En la prueba A anotaste `[webhook] firma=tal_cual` o `firma=minusculas`.
@@ -194,14 +201,19 @@ Cualquier otra cosa (`pagado` dos veces, `monto_distinto`, `orden_distinta`,
 1. Crea un pedido y no pagues.
 2. A los ~28 minutos, el checkout de Mercado Pago ya no debe dejar pagar (la
    orden vence antes que el pedido).
-3. A los 30–35 minutos el pedido se cancela solo (pg_cron corre cada 5
-   minutos) y el stock vuelve al catálogo. El aviso de /carrito desaparece.
+3. A los ~27 minutos el aviso de /carrito deja de ofrecer **Completar pago**
+   (ya no da tiempo de pagar).
+4. A los 30–35 minutos el pedido se cancela solo (pg_cron corre cada 5
+   minutos) y el stock vuelve al catálogo.
 
 ## 5. Si algo falla
 
 - **Los botones (Completar pago, Cancelar, Ir a pagar) no hacen nada o salen
   errores de "Server Action" / "origin"** → copia el error del terminal; agrego
   el túnel a `serverActions.allowedOrigins` (solo desarrollo).
+- **Pagos en efectivo:** en el checkout de Mercado Pago **no** deben aparecer
+  OXXO ni pago en cajero. Si aparecen, avísame: los términos dicen que no se
+  aceptan.
 - **`[mercadopago/crear_orden] http=400`** → Mercado Pago rechazó la orden
   (posibles causas: el vencimiento `PT…M`, `not_allowed_types` con
   `ticket`/`atm`, o la moneda). Copia la línea y la hora.

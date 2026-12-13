@@ -164,7 +164,10 @@ begin
 
   -- 9. Un pedido liberado por vencimiento queda IGUAL que uno cancelado a
   --    mano (cancelar_pedido_pendiente): estado, cancelado_en, sin revisión
-  --    ni otros cambios, y el stock devuelto igual.
+  --    ni otros cambios, y el stock devuelto igual. Solo compara la BASE: la
+  --    cancelación desde la tienda además cancela la orden en Mercado Pago
+  --    (código, src/lib/pedidos/cancelar.ts); la liberación por vencimiento
+  --    no, porque la orden ya venció antes que el pedido.
   select cantidad into v_antes from public.productos where id = v_pika;
   v_e := public.crear_pedido(jsonb_build_array(jsonb_build_object('id', v_pika, 'cantidad', 1)),
     v_c1 || jsonb_build_object('email', 'p6.e@example.com', 'telefono', '5500000065'), 15000, 30);

@@ -50,6 +50,10 @@ mientras tanto, el stock se puede cargar con SQL revisado, como hasta ahora.
 
 ### Riesgos
 
+- **Limpieza:** debe borrar solo ventanas más viejas que la más larga (24 h). Si no, el límite diario se reinicia cada hora.
+- **IP falsificable:** fuera de Vercel (túnel, `next dev`), el cliente puede inventar `x-forwarded-for`. En Vercel, usar la IP que pone Vercel (`x-real-ip` o el primer valor de `x-forwarded-for`).
+- **/checkout/resultado** es una página con streaming: ahí no se puede responder 429. El límite debe ir en el proxy o mostrarse como mensaje en la página.
+- **Crecimiento de la tabla:** un atacante con muchas IPs puede llenarla de filas. La limpieza horaria y una llave corta lo contienen.
 - **IP compartida:** en México muchos celulares salen a internet por la misma IP. Con límites bajos, se bloquearía a clientes reales. Por eso los números de la tabla son generosos y conviene revisarlos con datos reales.
 - **IPv6:** una persona puede cambiar de IP fácilmente. Conviene agrupar por bloque `/64`.
 - **El HMAC de la IP sigue siendo un dato personal:** hay que mencionarlo en el Aviso de privacidad y borrarlo pronto (la limpieza horaria lo hace).
@@ -99,6 +103,11 @@ Lo que ya existe:
   - validar tipo y tamaño al subir;
   - `images.remotePatterns` en `next.config.ts`;
   - aceptar esas URLs en `ProductoImagen`.
+
+### Derechos ARCO y depuración (falta en el plan original)
+- El Aviso de privacidad ofrece "cancelar" datos. Hoy nadie puede escribir en `pedidos`, y `pedido_items` impide borrar productos con ventas.
+- Agregar `anonimizar_pedido(p_pedido)` con `is_admin()`: cambia nombre, correo, teléfono y dirección por valores anónimos, sin borrar la fila (los montos se conservan para la contabilidad).
+- Agregar una tarea de pg_cron que anonimice los pedidos cancelados o no pagados después del plazo que decida Javi.
 
 ### Riesgos del panel
 - **Seguridad de la cuenta de Javi:** un admin ve los datos personales de todos los clientes.

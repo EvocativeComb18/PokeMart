@@ -56,8 +56,10 @@ export default function TerminosPage() {
 
       <h2>4. Precios</h2>
       <p>
-        Los precios están en pesos mexicanos (MXN). El precio que pagas es el que calcula la tienda
-        al crear tu pedido, aunque el que viste antes en la página fuera distinto.{" "}
+        Los precios están en pesos mexicanos (MXN). El total que pagas aparece en Mercado Pago
+        antes de que confirmes el pago.{" "}
+        <Pendiente>qué pasa si un precio cambia entre que lo ves y pagas (revisar con una persona
+        abogada; la ley obliga a respetar el precio anunciado)</Pendiente>{" "}
         <Pendiente>indicar si los precios incluyen IVA y si se emite factura, y cómo
         pedirla</Pendiente>
       </p>
@@ -65,12 +67,13 @@ export default function TerminosPage() {
       <h2>5. Cómo se hace un pedido</h2>
       <ul>
         <li>
-          Al continuar al pago apartamos tus piezas durante {VIGENCIA_PEDIDO_MINUTOS} minutos. Si no
-          completas el pago en ese tiempo, el pedido se cancela solo y las piezas se liberan.
+          Al continuar al pago apartamos tus piezas durante unos {VIGENCIA_PEDIDO_MINUTOS} minutos
+          (el pago en Mercado Pago se cierra un par de minutos antes). Si no completas el pago a
+          tiempo, el pedido se cancela solo y las piezas se liberan.
         </li>
         <li>
-          Antes de pagar puedes cancelar tu pedido desde el carrito. No se cancela si tu pago ya se
-          está procesando.
+          Antes de pagar puedes cancelar tu pedido desde el carrito, en el mismo navegador donde lo
+          hiciste. No se cancela si tu pago ya se está procesando.
         </li>
         <li>
           Cada persona puede tener como máximo 2 pedidos sin pagar con el mismo correo o teléfono.
