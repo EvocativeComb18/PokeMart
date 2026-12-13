@@ -22,6 +22,18 @@ Fuera de alcance: otros vendedores, comisiones, verificación de vendedores, pre
   - Aprobado = orden `processed` + `accredited`, `total_paid_amount` igual al total del pedido y moneda MXN (sin moneda o con otra: revisión).
   - **Credenciales en desarrollo:** el access token es el de PRODUCCIÓN de un **usuario vendedor de prueba** de Mercado Pago (la API de Orders no acepta "credenciales de prueba"). Nunca poner en desarrollo las credenciales de producción de una cuenta real.
   - Probado sin base real ni Mercado Pago real (scripts locales con firmas de prueba, fetch falso y dependencias falsas). Falta la prueba real con URL pública.
+- Paso 6 en curso en la rama `paso6-experiencia` (paso 5 ya está en main): marca PokeMart (hecho), migración 0005 (enlace de pago guardado y reclamo del correo de pago), pedido pendiente recuperable, correo de confirmación de pago, prueba pública. Plan ajustado (2026-12-13):
+  - **Cookie `pokemart_pedido`** (solo el uuid; httpOnly, sameSite=lax, secure en producción, 1 hora). Aviso en /carrito y /checkout armado en el servidor: "Tienes un pedido sin pagar (#N). Vence en X minutos." con [Completar pago] (`mp_checkout_url` de la base, revisada otra vez) y [Cancelar pedido].
+  - **Cancelar pedido** (solo si el id del navegador es igual al de la cookie y el pedido sigue pendiente): primero `POST /v1/orders/{id}/cancel` en Mercado Pago con `X-Idempotency-Key: cancelar-<pedido>`.
+    - 200 o 404: se cancela aquí y se devuelve el stock.
+    - 409: se consulta la orden y se procesa con `confirmar_pago` (procesarOrden). Ya pagada: "Tu pedido ya estaba pagado". **Pago en proceso: NO se cancela; se procesa con `confirmar_pago`** (deja el pedido pendiente) y se dice "Tu pago se está procesando". Fallida, vencida o ya cancelada: se cancela aquí.
+    - **Error de red, 429 o 5xx: NO se cancela aquí.** El pedido queda pendiente y se dice "No pudimos cancelar ahora, intenta en un momento".
+    - Registros: solo código HTTP e ids.
+  - **Vencimiento de la orden de Mercado Pago:** se calcula desde `vence_en` del pedido guardado (minutos completos que faltan, menos un margen), nunca después. Si falta muy poco, no se crea la orden y el pedido se cancela.
+  - **Mensaje de `limite_pendientes`:** con cookie de uno de esos pedidos pendientes, minutos exactos y [Completar pago]; sin cookie, "Intenta de nuevo en máximo 30 minutos" (no revela pedidos ajenos).
+  - **/checkout/resultado:** [Completar pago] si el pedido sigue pendiente y no venció, solo si la URL trae su uuid.
+  - **Correo de confirmación de pago** con Resend por `fetch` (sin dependencia nueva). Variables `RESEND_API_KEY`, `CORREO_REMITENTE`, `CORREO_REDIRIGIR_A` (ignorada en producción). Se envía con `pagado`, `pagado_tras_vencer` y `ya_pagado` si aún no salió: reclamar → enviar con `Idempotency-Key: pedido-pago-<id>` → marcar o liberar. Un correo fallido nunca hace fallar el webhook ni la página. Sin nombre, teléfono ni dirección. Sin configurar: no se envía y los textos no lo prometen.
+  - **Prueba pública:** `allowedDevOrigins` para `*.trycloudflare.com`, solo en desarrollo.
 
 ## Pendientes antes de lanzar
 ### Requisitos de lanzamiento
