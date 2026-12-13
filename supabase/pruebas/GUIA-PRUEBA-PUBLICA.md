@@ -1,0 +1,225 @@
+# Guía de la prueba pública (túnel + Mercado Pago + correo)
+
+Para hacerla con calma. Todo es en **desarrollo**: proyecto de Supabase de
+desarrollo, usuario **vendedor de prueba** y usuario **comprador de prueba**
+de Mercado Pago. Ningún paso usa dinero real ni la cuenta real de Javi.
+
+Reglas mientras pruebas:
+- No pegues claves en el chat ni en capturas. Las líneas del terminal que
+  empiezan con `[pagos]`, `[webhook]`, `[correo`, `[mercadopago`,
+  `[resultado` y `[pedidos` solo tienen ids y códigos: esas sí me las puedes
+  pegar.
+- Si algo sale distinto a lo esperado, anota el número de prueba, la hora y
+  copia las líneas del terminal de ese momento.
+
+---
+
+## 0. Antes de empezar (5 minutos)
+
+1. Estar en la rama correcta y al día:
+   ```
+   cd ~/tienda-cartas
+   git checkout paso6-experiencia
+   git pull
+   npm install
+   ```
+2. En `.env.local` deben existir estas variables (con valor; aquí NO se
+   escriben los valores):
+   - `NEXT_PUBLIC_SITE_URL` (la cambias en el paso 2)
+   - `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`,
+     `SUPABASE_SERVICE_ROLE_KEY` (proyecto de DESARROLLO)
+   - `MERCADOPAGO_ACCESS_TOKEN`: credenciales de **producción del usuario
+     vendedor de PRUEBA** (nunca las de la cuenta real)
+   - `MERCADOPAGO_WEBHOOK_SECRET` (la sacas en el paso 3)
+   - `RESEND_API_KEY`, `CORREO_REMITENTE`, `CORREO_REDIRIGIR_A`
+3. Ten a la mano el **usuario comprador de prueba** de Mercado Pago (correo y
+   contraseña) para pagar. Úsalo en una **ventana privada** o en otro
+   navegador, para no mezclarlo con la sesión del vendedor.
+4. Tarjetas de prueba: en la documentación de Mercado Pago, busca "Tarjetas de
+   prueba" (México). El **nombre del titular** decide el resultado:
+   - `APRO`: pago aprobado
+   - `OTHE`: rechazado por error general
+   - `CONT`: pendiente de pago
+
+   Usa el número de tarjeta, el CVV y la fecha que indique esa página (pueden
+   cambiar; no las copio aquí para no dejar datos viejos).
+
+## 1. Arrancar la tienda
+
+En una terminal:
+```
+npm run dev
+```
+Déjala abierta: **ahí salen los registros que vamos a revisar**.
+
+## 2. Abrir el túnel y poner la URL pública
+
+1. En **otra** terminal:
+   ```
+   cloudflared tunnel --url http://localhost:3000
+   ```
+2. Busca la línea con la dirección `https://algo-al-azar.trycloudflare.com` y
+   cópiala. **Cambia cada vez** que abres el túnel.
+3. En `.env.local`, cambia:
+   ```
+   NEXT_PUBLIC_SITE_URL=https://algo-al-azar.trycloudflare.com
+   ```
+   (sin `/` al final).
+4. Detén `npm run dev` (Ctrl+C) y vuelve a correrlo. Las variables
+   `NEXT_PUBLIC_` solo se leen al arrancar.
+5. Abre la URL del túnel en el navegador: debe verse la tienda.
+
+## 3. Webhook en el panel de Mercado Pago
+
+Con la sesión del **vendedor de prueba**:
+1. Mercado Pago Developers → **Tus integraciones** → la aplicación del
+   vendedor de prueba → **Webhooks** → **Configurar notificaciones**.
+2. URL (la de producción del panel, porque usamos credenciales de producción
+   del vendedor de prueba):
+   ```
+   https://algo-al-azar.trycloudflare.com/api/mercadopago/webhook
+   ```
+3. Evento: marca **solo "Order (Mercado Pago)"**.
+4. **Guardar**. Luego **revelar la clave secreta**, copiarla y ponerla en
+   `.env.local`:
+   ```
+   MERCADOPAGO_WEBHOOK_SECRET=la_clave_que_copiaste
+   ```
+5. Reinicia `npm run dev` otra vez.
+6. Si el panel tiene un botón de "simular" o "probar", **úsalo solo si su
+   aviso trae el tipo `order`**. Lo normal es que salga `firma_invalida` o
+   `ignorado`, porque el aviso simulado no corresponde a una orden real. No es
+   grave; la prueba buena es la del pago real.
+
+> Cada vez que abras un túnel nuevo, repite los pasos 2 y 3.1–3.2 (URL nueva).
+> La clave secreta normalmente no cambia.
+
+## 4. Lista de pruebas
+
+Para cada prueba: **qué hacer**, **qué debes ver** y **qué líneas buscar en el
+terminal**. Copia las líneas que se pidan.
+
+### A. Pago aprobado con regreso automático
+1. Con la URL del túnel: agrega un producto al carrito → **Ir a pagar** →
+   llena los datos (usa un correo cualquiera; el correo real llega a
+   `CORREO_REDIRIGIR_A`) → acepta términos → **Ir a pagar con Mercado Pago**.
+2. En Mercado Pago, inicia sesión con el **comprador de prueba** y paga con
+   la tarjeta con titular `APRO`.
+3. **Esperado:**
+   - Mercado Pago te regresa **solo** (sin pulsar nada) a
+     `/checkout/resultado?pedido=...`.
+   - La página dice "¡Gracias! Tu pago se confirmó." y "Te enviaremos la
+     confirmación a tu correo.".
+   - El contador del carrito vuelve a 0.
+4. **Terminal:**
+   - `[resultado/regreso] pedido=... con_order_id=si|no` → **anota si/no**
+     (prueba G).
+   - `[webhook] firma=tal_cual` o `firma=minusculas` → **anota cuál** (prueba
+     E).
+   - `[pagos] pedido=... orden=... confirmar_pago=pagado` → debe salir
+     **una sola vez** por pedido; las siguientes deben decir `ya_pagado`.
+   - `[correo/pago] pedido=... resultado=enviado`.
+   - No debe salir `firma_invalida`, `codigo=` ni `http=`.
+
+### B. Rechazado y reintento
+1. Nuevo pedido → en Mercado Pago paga con titular `OTHE`.
+2. **Esperado:** Mercado Pago muestra el rechazo y deja intentar con otra
+   tarjeta. Intenta de nuevo con `APRO` → aprobado → regreso a "¡Gracias!".
+3. Variante: tras el rechazo, en vez de reintentar ahí, **regresa a la
+   tienda** (botón de volver de Mercado Pago o abre `/carrito`):
+   - En /carrito debe salir "Tienes un pedido sin pagar (#N). Vence en X
+     minutos." con **Completar pago** y **Cancelar pedido**.
+   - **Completar pago** debe llevarte al mismo checkout de Mercado Pago.
+     Paga con `APRO`.
+4. **Terminal:** primero `confirmar_pago=no_aprobado` (si el aviso del
+   rechazo llega), luego **un** `confirmar_pago=pagado`.
+
+### C. Abandono, aviso y cancelar
+1. Nuevo pedido → en Mercado Pago **cierra la pestaña** sin pagar.
+2. Abre `/carrito` con la URL del túnel.
+3. **Esperado:** aviso "Tienes un pedido sin pagar (#N). Vence en X minutos."
+   (X ≈ 27: los minutos se cuentan contra la orden de Mercado Pago, que vence antes).
+4. Pulsa **Cancelar pedido**.
+5. **Esperado:** "Cancelamos tu pedido #N y liberamos sus piezas." y el aviso
+   ya no vuelve a salir al recargar. En el catálogo, el stock del producto
+   vuelve a como estaba.
+6. **Terminal:** no debe salir `[mercadopago/cancelar_orden]` (solo sale si
+   hay error). Si sale con `http=...`, cópiala.
+7. Extra: abre el enlace del checkout que dejaste abierto (si lo tienes): Mercado
+   Pago ya no debe dejar pagar esa orden.
+
+### D. Límite de pedidos sin pagar
+1. Crea 2 pedidos sin pagarlos (cierra Mercado Pago las dos veces) con el
+   **mismo correo**.
+2. Intenta un tercero con el mismo correo **en el mismo navegador**.
+3. **Esperado:** "Ya tienes un pedido sin pagar (#N). Vence en X minutos…" y
+   un botón **Completar pago**.
+4. Repite el tercer intento en **otro navegador** (sin la cookie).
+5. **Esperado:** "Ya hay pedidos sin pagar con este correo o teléfono.
+   Intenta de nuevo en máximo 30 minutos." (sin minutos exactos).
+6. Cancela esos pedidos desde /carrito al terminar.
+
+### E. Webhook con firma real y regla de minúsculas
+- En la prueba A anotaste `[webhook] firma=tal_cual` o `firma=minusculas`.
+- **Esperado:** siempre la misma variante en todos los avisos.
+- En el panel de Mercado Pago (Webhooks → historial de notificaciones), los
+  avisos deben tener respuesta **200**.
+- Con ese dato dejo en el código **solo** la variante correcta.
+
+### F. Correo
+- En el buzón de `CORREO_REDIRIGIR_A`: asunto
+  "[PRUEBA] PokeMart: recibimos el pago de tu pedido #N".
+- **Esperado:** número de pedido, productos, envío, total, enlace "Ver mi
+  pedido" (abre la página del túnel) y el aviso de tienda independiente.
+- **No debe** traer nombre, teléfono ni dirección.
+- Recarga la página de resultado varias veces: **no** debe llegar un segundo
+  correo del mismo pedido.
+
+### G. ¿Llega `order_id` al regresar?
+- Respuesta en la línea `[resultado/regreso] ... con_order_id=si|no` de la
+  prueba A.
+
+### H. Revisar cada línea `confirmar_pago=`
+Al terminar, copia **todas** las líneas `[pagos]` y `[pagos/diagnostico]`.
+Para cada pedido, la secuencia esperada es:
+- (opcional) `no_aprobado` mientras está pendiente o rechazado,
+- **un solo** `pagado` (o `pagado_tras_vencer`),
+- después solo `ya_pagado`.
+
+Cualquier otra cosa (`pagado` dos veces, `monto_distinto`, `orden_distinta`,
+`pago_duplicado`, `pagado_sin_stock`) me la pasas con su línea
+`[pagos/diagnostico]`.
+
+### I. (Opcional, 35 minutos) Orden vencida
+1. Crea un pedido y no pagues.
+2. A los ~28 minutos, el checkout de Mercado Pago ya no debe dejar pagar (la
+   orden vence antes que el pedido).
+3. A los 30–35 minutos el pedido se cancela solo (pg_cron corre cada 5
+   minutos) y el stock vuelve al catálogo. El aviso de /carrito desaparece.
+
+## 5. Si algo falla
+
+- **Los botones (Completar pago, Cancelar, Ir a pagar) no hacen nada o salen
+  errores de "Server Action" / "origin"** → copia el error del terminal; agrego
+  el túnel a `serverActions.allowedOrigins` (solo desarrollo).
+- **`[mercadopago/crear_orden] http=400`** → Mercado Pago rechazó la orden
+  (posibles causas: el vencimiento `PT…M`, `not_allowed_types` con
+  `ticket`/`atm`, o la moneda). Copia la línea y la hora.
+- **`[webhook] resultado=firma_invalida`** en un pago real → revisa que la
+  clave secreta sea la del panel del vendedor de prueba y reinicia
+  `npm run dev`.
+- **`[webhook/sin_secreto]`** → falta `MERCADOPAGO_WEBHOOK_SECRET` en
+  `.env.local` (y reiniciar).
+- **No llega el correo** → busca `[correo/resend] http=...` o `[correo/red]` y
+  cópiala. Un `http=403`/`422` suele ser el remitente o el destinatario
+  (con `onboarding@resend.dev` solo se puede mandar al correo de tu cuenta de
+  Resend).
+
+## 6. Al terminar
+
+1. Cierra el túnel (Ctrl+C en su terminal).
+2. En `.env.local` regresa `NEXT_PUBLIC_SITE_URL=http://localhost:3000` y
+   reinicia `npm run dev`.
+3. Mándame: las respuestas de E (variante de firma) y G (order_id), las
+   líneas `[pagos]`, `[webhook]`, `[correo`, `[mercadopago` y `[resultado` del
+   terminal, y cualquier cosa rara con su hora.
