@@ -85,7 +85,12 @@ export function validarProducto(entrada: Record<string, unknown>): ResultadoVali
   const rarezaTexto = texto(entrada.rareza, LIMITES_PRODUCTO.rareza);
   const estadoTexto = texto(entrada.estado, 40);
   const idiomaTexto = texto(entrada.idioma, 40);
-  const precioTexto = texto(entrada.precio, 20).replace(/[$,\s]/g, "");
+  // Comas solo como separador de miles ("1,299.50"); "12,50" es un error
+  // (no se adivina si es decimal).
+  const precioCrudo = texto(entrada.precio, 20).replace(/[$\s]/g, "");
+  const precioTexto = /^\d{1,3}(,\d{3})+(\.\d{1,2})?$/.test(precioCrudo)
+    ? precioCrudo.replace(/,/g, "")
+    : precioCrudo;
   const cantidadTexto = texto(entrada.cantidad, 10);
   const descripcion = texto(entrada.descripcion, LIMITES_PRODUCTO.descripcion);
   const fotosTexto = texto(entrada.fotos, 2000);
@@ -110,7 +115,9 @@ export function validarProducto(entrada: Record<string, unknown>): ResultadoVali
   else if (nombre.length > LIMITES_PRODUCTO.nombre) errores.nombre = `Máximo ${LIMITES_PRODUCTO.nombre} caracteres.`;
 
   const slug = slugEscrito || slugDesdeNombre(nombre);
-  if (!slug || !esSlugValido(slug)) {
+  if (!slugEscrito && nombre && !slug) {
+    errores.slug = "No se pudo armar el slug con el nombre; escríbelo (ej. charizard-ex-151).";
+  } else if (!slug || !esSlugValido(slug)) {
     errores.slug = "Solo minúsculas, números y guiones (ej. charizard-ex-151).";
   }
 

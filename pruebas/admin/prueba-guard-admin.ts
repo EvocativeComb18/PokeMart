@@ -194,6 +194,12 @@ async function main() {
   v = validarProducto({ ...VALIDO, publicado: "si" });
   ok(v.ok && v.datos.activa === true, "publicado marcado: activa = true");
   ok(slugDesdeNombre("Pokémon ÉLITE #151!!") === "pokemon-elite-151", "slug desde nombre sin acentos ni símbolos");
+  v = validarProducto({ ...VALIDO, precio: "12,50" });
+  ok(!v.ok && !!v.errores.precio, "precio \"12,50\" (coma decimal): error, no 1250 pesos");
+  v = validarProducto({ ...VALIDO, precio: "$12,345.50" });
+  ok(v.ok && v.datos.precio_centavos === 1234550, "precio \"$12,345.50\": 1234550 centavos");
+  v = validarProducto({ ...VALIDO, nombre: "★★★", slug: "" });
+  ok(!v.ok && /No se pudo armar el slug/.test(v.errores.slug ?? ""), "nombre sin letras y slug vacío: pide escribir el slug");
 
   console.log(fallas === 0 ? "TODAS OK" : `${fallas} FALLA(S)`);
   process.exit(fallas ? 1 : 0);

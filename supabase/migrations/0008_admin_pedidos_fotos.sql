@@ -16,12 +16,20 @@
 --      - no tocan productos (no cambian el orden de bloqueo de la 0006),
 --      - dejan un registro en pedidos_eventos (quién, qué y cuándo).
 --    · admin_marcar_enviado(pedido, paqueteria, guia): solo de 'pagado'
---      (sin revisión pendiente) a 'enviado'. La guía se escribe a mano.
+--      (sin revisión pendiente y con el pago aprobado: mp_estado =
+--      'approved') a 'enviado'. Un pago reembolsado o con contracargo NO se
+--      envía aunque se haya resuelto su revisión. La guía se escribe a mano.
 --    · admin_resolver_revision(pedido, nota): quita requiere_revision y
 --      guarda la nota, quién y cuándo. El motivo original queda en el evento.
 --    · admin_contadores(): números para el inicio del panel.
 -- 3. Correo "tu pedido va en camino": columnas y funciones para reclamarlo
 --    una sola vez (igual que el correo de pago, 0005/0007). Solo service_role.
+-- 4. Ajustes a funciones existentes para que "resolver revisión" no abra
+--    huecos:
+--    · reclamar_correo_pago (0007) exige además mp_estado = 'approved': un
+--      pago revertido nunca recibe "recibimos tu pago".
+--    · confirmar_pago (0004): el MISMO aviso de reembolso o contracargo
+--      repetido ya no vuelve a abrir una revisión que Javi resolvió.
 --
 -- Qué NO hace: no envía correos ni sube fotos (eso es código, después).
 
@@ -62,7 +70,7 @@ create policy productos_fotos_admin_borrar
 -- ════════════════════════════════════════════════════════════════════════
 alter table public.pedidos
   add column paqueteria text
-    check (paqueteria is null or char_length(paqueteria) between 2 and 60),
+    check (paqueteria is null or paqueteria ~ '^[A-Za-zÁÉÍÓÚÜÑáéíóúüñ0-9][A-Za-zÁÉÍÓÚÜÑáéíóúüñ0-9 .&-]{1,59}$'),
   add column guia text
     check (guia is null or guia ~ '^[A-Za-z0-9][A-Za-z0-9 -]{2,59}$'),
   add column revision_resuelta_en timestamptz,
@@ -113,7 +121,7 @@ grant select on table public.pedidos_eventos to authenticated;
 -- 4. Funciones del panel (security definer + is_admin() por dentro)
 -- ════════════════════════════════════════════════════════════════════════
 -- Respuestas de admin_marcar_enviado:
---   enviado | ya_enviado | no_pagado | en_revision | no_existe
+--   enviado | ya_enviado | no_pagado | en_revision | pago_no_aprobado | no_existe
 -- Errores: 'no_autorizado' (42501) y 'datos_invalidos' (P0001).
 create function public.admin_marcar_enviado(p_pedido uuid, p_paqueteria text, p_guia text)
 returns text
@@ -130,7 +138,7 @@ begin
     raise exception 'no_autorizado' using errcode = '42501';
   end if;
   if p_pedido is null
-     or v_paq is null or char_length(v_paq) not between 2 and 60
+     or v_paq is null or v_paq !~ '^[A-Za-zÁÉÍÓÚÜÑáéíóúüñ0-9][A-Za-zÁÉÍÓÚÜÑáéíóúüñ0-9 .&-]{1,59}$'
      or v_guia is null or v_guia !~ '^[A-Za-z0-9][A-Za-z0-9 -]{2,59}$' then
     raise exception 'datos_invalidos' using errcode = 'P0001';
   end if;
@@ -140,6 +148,8 @@ begin
   if v.estado = 'enviado' then return 'ya_enviado'; end if;
   if v.estado <> 'pagado' then return 'no_pagado'; end if;
   if v.requiere_revision then return 'en_revision'; end if;
+  -- Reembolsado o con contracargo (aunque se haya resuelto la revisión).
+  if v.mp_estado is distinct from 'approved' then return 'pago_no_aprobado'; end if;
 
   update public.pedidos
      set estado = 'enviado', enviado_en = now(), paqueteria = v_paq, guia = v_guia
@@ -268,7 +278,154 @@ end;
 $$;
 
 -- ════════════════════════════════════════════════════════════════════════
--- 6. Permisos
+-- 6. Ajustes a funciones existentes (mismas firmas y permisos)
+-- ════════════════════════════════════════════════════════════════════════
+-- 6a. reclamar_correo_pago (0007) + mp_estado = 'approved'.
+create or replace function public.reclamar_correo_pago(p_pedido uuid)
+returns boolean
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  update public.pedidos
+     set correo_pago_reclamado_en = now()
+   where id = p_pedido
+     and estado = 'pagado'
+     and not requiere_revision
+     and mp_estado = 'approved'
+     and correo_pago_enviado_en is null
+     and (correo_pago_reclamado_en is null
+          or correo_pago_reclamado_en < now() - interval '10 minutes');
+  return found;
+end;
+$$;
+
+-- 6b. confirmar_pago: copia EXACTA de 0004 salvo la condición marcada "0008"
+--     en la rama de reversos.
+create or replace function public.confirmar_pago(
+  p_pedido          uuid,
+  p_pago_id         text,
+  p_estado_mp       text,
+  p_monto_centavos  bigint,
+  p_moneda          text
+)
+returns text
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v public.pedidos%rowtype;
+begin
+  if p_pago_id is null or p_pago_id !~ '^[A-Za-z0-9_-]{1,64}$'
+     or p_estado_mp is null or char_length(p_estado_mp) not between 1 and 40 then
+    raise exception 'datos_invalidos' using errcode = 'P0001';
+  end if;
+
+  -- Bloquea el pedido: dos avisos al mismo tiempo se atienden uno por uno.
+  select * into v
+  from public.pedidos
+  where id = p_pedido
+  for update;
+
+  if not found then
+    return 'pedido_no_existe';
+  end if;
+
+  -- 0. NUEVO: el pedido tiene registrada otra orden. No se toca nada.
+  if v.mp_orden_id is not null and v.mp_orden_id <> p_pago_id then
+    return 'orden_distinta';
+  end if;
+
+  -- 1. Este mismo cobro ya confirmó el pedido.
+  if v.mp_pago_id = p_pago_id then
+    -- 1a. NUEVO: el cobro se revirtió (reembolso total o parcial, o
+    --     contracargo). No cambia el estado del pedido (puede que ya se haya
+    --     enviado): queda para que Javi lo revise. Idempotente: el mismo
+    --     aviso repetido no vuelve a escribir.
+    if p_estado_mp in ('refunded', 'partially_refunded', 'charged_back') then
+      -- 0008: ya no se compara requiere_revision. Así, si Javi resolvió la
+      -- revisión, el MISMO aviso repetido no la vuelve a abrir; un reverso
+      -- distinto (otro estado) sí.
+      if v.mp_estado is distinct from p_estado_mp
+         or v.motivo_revision is distinct from 'pago_revertido: ' || p_estado_mp then
+        update public.pedidos
+           set requiere_revision = true,
+               mp_estado = p_estado_mp,
+               motivo_revision = 'pago_revertido: ' || p_estado_mp
+         where id = p_pedido;
+      end if;
+      return 'pago_revertido';
+    end if;
+    -- 1b. Cualquier otro aviso del mismo cobro: no hay nada que hacer.
+    return 'ya_pagado';
+  end if;
+
+  -- 2. Cobro no aprobado (pendiente, en proceso, rechazado...): solo se anota
+  --    el último estado visto si el pedido sigue pendiente.
+  if p_estado_mp <> 'approved' then
+    if v.estado = 'pendiente_pago' and v.mp_estado is distinct from p_estado_mp then
+      update public.pedidos set mp_estado = p_estado_mp where id = p_pedido;
+    end if;
+    return 'no_aprobado';
+  end if;
+
+  -- 3. Aprobado, pero sin moneda, con otra moneda u otro monto: NO se marca
+  --    pagado; queda para revisión.
+  if p_moneda is distinct from 'MXN' or p_monto_centavos is distinct from v.total_centavos then
+    update public.pedidos
+       set requiere_revision = true,
+           motivo_revision = 'monto_distinto: pago ' || p_pago_id
+     where id = p_pedido
+       and motivo_revision is distinct from 'monto_distinto: pago ' || p_pago_id;
+    return 'monto_distinto';
+  end if;
+
+  -- 4. El pedido ya estaba pagado con OTRO cobro aprobado (doble cobro).
+  if v.estado in ('pagado', 'enviado') then
+    update public.pedidos
+       set requiere_revision = true,
+           motivo_revision = 'pago_duplicado: pago ' || p_pago_id
+     where id = p_pedido
+       and motivo_revision is distinct from 'pago_duplicado: pago ' || p_pago_id;
+    return 'pago_duplicado';
+  end if;
+
+  -- 5. Caso normal: pendiente -> pagado (aunque haya pasado la hora de
+  --    vencimiento, mientras no se haya liberado, el stock sigue apartado).
+  if v.estado = 'pendiente_pago' then
+    update public.pedidos
+       set estado = 'pagado', pagado_en = now(),
+           mp_pago_id = p_pago_id, mp_estado = 'approved'
+     where id = p_pedido;
+    return 'pagado';
+  end if;
+
+  -- 6. El pedido ya se había cancelado por vencimiento: se intenta volver a
+  --    apartar el stock. Si no alcanza, queda para revisión (reembolso).
+  if public.pedido_reapartar_stock(p_pedido) then
+    update public.pedidos
+       set estado = 'pagado', pagado_en = now(),
+           mp_pago_id = p_pago_id, mp_estado = 'approved'
+     where id = p_pedido;
+    return 'pagado_tras_vencer';
+  end if;
+
+  update public.pedidos
+     set requiere_revision = true,
+         mp_estado = 'approved',
+         motivo_revision = 'pagado_sin_stock: pago ' || p_pago_id
+   where id = p_pedido
+     and motivo_revision is distinct from 'pagado_sin_stock: pago ' || p_pago_id;
+  return 'pagado_sin_stock';
+end;
+$$;
+
+
+
+-- ════════════════════════════════════════════════════════════════════════
+-- 7. Permisos
 -- ════════════════════════════════════════════════════════════════════════
 -- Funciones del panel: usuarios con sesión (la función revisa is_admin()).
 revoke execute on function
@@ -281,6 +438,17 @@ grant execute on function
   public.admin_resolver_revision(uuid, text),
   public.admin_contadores()
   to authenticated;
+
+-- create or replace conserva los permisos de reclamar_correo_pago y
+-- confirmar_pago; se repiten por claridad (solo service_role).
+revoke execute on function
+  public.reclamar_correo_pago(uuid),
+  public.confirmar_pago(uuid, text, text, bigint, text)
+  from public, anon, authenticated;
+grant execute on function
+  public.reclamar_correo_pago(uuid),
+  public.confirmar_pago(uuid, text, text, bigint, text)
+  to service_role;
 
 -- Correo de envío: solo el servidor (service_role).
 revoke execute on function

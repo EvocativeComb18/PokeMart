@@ -5,11 +5,11 @@
 --
 -- Cómo correrlo: SOLO en DESARROLLO, en el SQL Editor (rol postgres),
 -- DESPUÉS de correr 0008_admin_pedidos_fotos.sql.
--- Requiere: una fila en public.admins y el ejemplo pikachu-151 con stock >= 4.
+-- Requiere: una fila en public.admins y el ejemplo pikachu-151 ACTIVO con stock >= 4.
 -- Simula usuarios con request.jwt.claims (igual que la API).
 --
 -- Resultado esperado: un "ERROR" que empieza con
--- "RESULTADO DE LAS PRUEBAS 0008" y donde las 16 líneas dicen OK.
+-- "RESULTADO DE LAS PRUEBAS 0008" y donde las 19 líneas dicen OK.
 
 begin;
 
@@ -263,6 +263,36 @@ begin
                                      and policyname like 'productos_fotos%' and 'anon' = any (roles))
              then 'OK   ' else 'FALLA' end
          || ' 16. Storage: bucket productos (5 MB, sin SVG) y 4 políticas solo admin' || E'\n';
+
+  -- 17. Pago reembolsado con la revisión ya resuelta: NO se puede enviar.
+  perform set_config('role', 'authenticated', true);
+  v_res := public.admin_marcar_enviado(v_revision, 'DHL', 'ABC123');
+  perform set_config('role', 'none', true);
+  r := r || case when v_res = 'pago_no_aprobado' and (select estado from public.pedidos where id = v_revision) = 'pagado'
+             then 'OK   ' else 'FALLA' end
+         || ' 17. reembolsado y resuelto: no se envía (' || v_res || ')' || E'\n';
+
+  -- 18. El MISMO aviso de reembolso repetido no reabre la revisión resuelta;
+  --     un reverso distinto (contracargo) sí.
+  v_res := public.confirmar_pago(v_revision, 'ORD08C', 'refunded',
+    (select total_centavos from public.pedidos where id = v_revision), 'MXN');
+  v_n := case when (select requiere_revision from public.pedidos where id = v_revision) then 0 else 1 end;
+  perform public.confirmar_pago(v_revision, 'ORD08C', 'charged_back',
+    (select total_centavos from public.pedidos where id = v_revision), 'MXN');
+  r := r || case when v_res = 'pago_revertido' and v_n = 1
+                  and (select requiere_revision and motivo_revision = 'pago_revertido: charged_back'
+                       from public.pedidos where id = v_revision)
+             then 'OK   ' else 'FALLA' end
+         || ' 18. reembolso repetido no reabre la revisión; un contracargo nuevo sí' || E'\n';
+
+  -- 19. Correo de pago: nunca para un pago revertido, aunque se resuelva.
+  perform set_config('role', 'authenticated', true);
+  perform public.admin_resolver_revision(v_revision, 'Contracargo atendido');
+  perform set_config('role', 'none', true);
+  r := r || case when not public.reclamar_correo_pago(v_revision)
+                  and (select not requiere_revision from public.pedidos where id = v_revision)
+             then 'OK   ' else 'FALLA' end
+         || ' 19. correo de pago: no se reclama con pago revertido aunque esté resuelto' || E'\n';
 
   raise exception E'RESULTADO DE LAS PRUEBAS 0008 (todo se deshizo, no quedó ningún cambio):\n%', r;
 end;

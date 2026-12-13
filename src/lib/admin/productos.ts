@@ -119,7 +119,15 @@ export async function actualizarProducto(
     return motivoDeError(error.code);
   }
   if (Array.isArray(data) && data.length === 1) return { ok: true, id };
-  // 0 filas: no existe, cambió mientras se editaba o RLS no dejó verlo.
-  const actual = await obtenerProductoAdmin(id).catch(() => null);
-  return { ok: false, motivo: actual ? "cambio_concurrente" : "no_existe" };
+  // 0 filas: no existe, cambió mientras se editaba o RLS no dejó escribir.
+  let actual: ProductoAdmin | null;
+  try {
+    actual = await obtenerProductoAdmin(id);
+  } catch {
+    return { ok: false, motivo: "error" };
+  }
+  if (!actual) return { ok: false, motivo: "no_existe" };
+  // Solo es un cambio concurrente si updated_at de verdad es otro; si es el
+  // mismo, la base no dejó escribir (por ejemplo, ya no es admin).
+  return { ok: false, motivo: actual.updated_at !== actualizadoEn ? "cambio_concurrente" : "no_autorizado" };
 }
