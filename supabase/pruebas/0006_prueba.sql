@@ -7,11 +7,11 @@
 --
 -- Cómo correrlo: SOLO en el proyecto de DESARROLLO, en el SQL Editor, con el
 -- rol postgres, después de correr 0006_liberar_vencidos_orden_y_cron.sql.
--- Requiere los ejemplos pikachu-151 (stock >= 3) y lugia-v-silver-tempest
+-- Requiere los ejemplos pikachu-151 (stock >= 5) y lugia-v-silver-tempest
 -- (stock de 2 a 9).
 --
 -- Resultado esperado: un "ERROR" cuyo texto empieza con
--- "RESULTADO DE LAS PRUEBAS 0006" y donde las 8 líneas dicen OK.
+-- "RESULTADO DE LAS PRUEBAS 0006" y donde las 9 líneas dicen OK.
 --
 -- Qué NO prueba este script: el bloqueo cruzado necesita DOS conexiones al
 -- mismo tiempo, y el editor SQL usa una sola. La prueba 6 revisa que la
@@ -33,6 +33,12 @@ declare
   v_d uuid;
   v_n integer;
   v_src text;
+  v_ok boolean;
+  v_e uuid;
+  v_f uuid;
+  v_antes integer;
+  v_fila_e jsonb;
+  v_fila_f jsonb;
   v_c1 jsonb := jsonb_build_object(
     'nombre', 'Prueba Seis', 'email', 'p6.uno@example.com', 'telefono', '5500000061',
     'calle_numero', 'Calle 1 #2', 'colonia', 'Centro', 'codigo_postal', '01000',
@@ -48,8 +54,8 @@ begin
 
   select id, cantidad into v_pika, v_stock_pika from public.productos where slug = 'pikachu-151';
   select id, cantidad into v_lugia, v_stock_lugia from public.productos where slug = 'lugia-v-silver-tempest';
-  if v_pika is null or v_lugia is null or v_stock_pika < 3 or v_stock_lugia not between 2 and 9 then
-    raise exception 'Faltan los ejemplos pikachu-151 (stock >= 3) o lugia-v-silver-tempest (stock 2 a 9)';
+  if v_pika is null or v_lugia is null or v_stock_pika < 5 or v_stock_lugia not between 2 and 9 then
+    raise exception 'Faltan los ejemplos pikachu-151 (stock >= 5) o lugia-v-silver-tempest (stock 2 a 9)';
   end if;
 
   -- Primero se liberan los vencidos que ya hubiera en la base (se deshace al final).
@@ -153,6 +159,44 @@ begin
   end;
   r := r || case when v_n = 3 then 'OK   ' else 'FALLA' end
          || ' 8. permisos: anon/authenticated no; service_role sí (' || v_n || '/3)' || E'\n';
+
+  -- 9. Un pedido liberado por vencimiento queda IGUAL que uno cancelado a
+  --    mano (cancelar_pedido_pendiente): estado, cancelado_en, sin revisión
+  --    ni otros cambios, y el stock devuelto igual.
+  select cantidad into v_antes from public.productos where id = v_pika;
+  v_e := public.crear_pedido(jsonb_build_array(jsonb_build_object('id', v_pika, 'cantidad', 1)),
+    v_c1 || jsonb_build_object('email', 'p6.e@example.com', 'telefono', '5500000065'), 15000, 30);
+  v_f := public.crear_pedido(jsonb_build_array(jsonb_build_object('id', v_pika, 'cantidad', 1)),
+    v_c1 || jsonb_build_object('email', 'p6.f@example.com', 'telefono', '5500000066'), 15000, 30);
+  perform public.cancelar_pedido_pendiente(v_f);
+  -- Tras cancelar F a mano, el stock solo tiene descontada la pieza de E.
+  v_ok := (select cantidad from public.productos where id = v_pika) = v_antes - 1;
+  update public.pedidos
+     set creado_en = now() - interval '2 hours', vence_en = now() - interval '1 hour'
+   where id = v_e;
+  perform public.liberar_pedidos_vencidos();
+  -- Columnas que una cancelación podría tocar (sin ids, fechas de creación ni contacto).
+  select jsonb_build_object('estado', estado, 'cancelado_en_lleno', cancelado_en is not null,
+           'requiere_revision', requiere_revision, 'motivo_revision', motivo_revision,
+           'mp_estado', mp_estado, 'mp_orden_id', mp_orden_id, 'mp_pago_id', mp_pago_id,
+           'pagado_en', pagado_en, 'enviado_en', enviado_en, 'mp_checkout_url', mp_checkout_url,
+           'correo_pago_reclamado_en', correo_pago_reclamado_en,
+           'correo_pago_enviado_en', correo_pago_enviado_en)
+    into v_fila_e from public.pedidos where id = v_e;
+  select jsonb_build_object('estado', estado, 'cancelado_en_lleno', cancelado_en is not null,
+           'requiere_revision', requiere_revision, 'motivo_revision', motivo_revision,
+           'mp_estado', mp_estado, 'mp_orden_id', mp_orden_id, 'mp_pago_id', mp_pago_id,
+           'pagado_en', pagado_en, 'enviado_en', enviado_en, 'mp_checkout_url', mp_checkout_url,
+           'correo_pago_reclamado_en', correo_pago_reclamado_en,
+           'correo_pago_enviado_en', correo_pago_enviado_en)
+    into v_fila_f from public.pedidos where id = v_f;
+  r := r || case when v_ok
+                  and v_fila_e = v_fila_f
+                  and v_fila_e ->> 'estado' = 'cancelado'
+                  and (v_fila_e ->> 'cancelado_en_lleno')::boolean
+                  and (select cantidad from public.productos where id = v_pika) = v_antes
+             then 'OK   ' else 'FALLA' end
+         || ' 9. liberado por vencimiento = cancelado a mano (estado, cancelado_en, stock)' || E'\n';
 
   -- Fin: error a propósito con el resumen. Esto DESHACE todo lo anterior.
   raise exception E'RESULTADO DE LAS PRUEBAS 0006 (todo se deshizo, no quedó ningún cambio):\n%', r;
