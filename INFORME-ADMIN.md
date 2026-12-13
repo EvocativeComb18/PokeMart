@@ -24,7 +24,7 @@ Rama `paso7-admin`, creada desde `paso6-experiencia`, con push hecho. Fecha: 202
 | `90d755e` | PLAN-ADMIN.md |
 | `ef214f6` | Etapa A: productos con Borrador/Publicado, guards y pruebas |
 | `3ca045a` | Migración 0008 y sus pruebas (sin aplicar) |
-| (último) | Correcciones de la revisión independiente e INFORME-ADMIN.md |
+| `129a778` | Correcciones de la revisión independiente e INFORME-ADMIN.md |
 
 Lint, typecheck y build pasaron antes de cada commit.
 
