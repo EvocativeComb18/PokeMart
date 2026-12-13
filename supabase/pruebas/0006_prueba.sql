@@ -8,7 +8,7 @@
 -- Cómo correrlo: SOLO en el proyecto de DESARROLLO, en el SQL Editor, con el
 -- rol postgres, después de correr 0006_liberar_vencidos_orden_y_cron.sql.
 -- Requiere los ejemplos pikachu-151 (stock >= 5) y lugia-v-silver-tempest
--- (stock de 2 a 9).
+-- (stock de 1 a 9; el script le suma 1 pieza que se deshace al final).
 --
 -- Resultado esperado: un "ERROR" cuyo texto empieza con
 -- "RESULTADO DE LAS PRUEBAS 0006" y donde las 9 líneas dicen OK.
@@ -54,9 +54,11 @@ begin
 
   select id, cantidad into v_pika, v_stock_pika from public.productos where slug = 'pikachu-151';
   select id, cantidad into v_lugia, v_stock_lugia from public.productos where slug = 'lugia-v-silver-tempest';
-  if v_pika is null or v_lugia is null or v_stock_pika < 5 or v_stock_lugia not between 2 and 9 then
-    raise exception 'Faltan los ejemplos pikachu-151 (stock >= 5) o lugia-v-silver-tempest (stock 2 a 9)';
+  if v_pika is null or v_lugia is null or v_stock_pika < 5 or v_stock_lugia not between 1 and 9 then
+    raise exception 'Faltan los ejemplos pikachu-151 (stock >= 5) o lugia-v-silver-tempest (stock 1 a 9)';
   end if;
+  -- A y B llevan una Lugia cada uno: 1 pieza extra (se deshace al final).
+  update public.productos set cantidad = cantidad + 1 where id = v_lugia;
 
   -- Primero se liberan los vencidos que ya hubiera en la base (se deshace al final).
   perform public.liberar_pedidos_vencidos();
