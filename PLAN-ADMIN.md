@@ -58,6 +58,10 @@ final, en el orden que pidió Fernando.
 
 ## ETAPA B — escrita, NO implementada (migración 0008 sin aplicar)
 
+Archivos: `supabase/migrations/0008_admin_pedidos_fotos.sql` y
+`supabase/pruebas/0008_prueba.sql` (16 pruebas con rollback). Ninguno de los
+dos se ha ejecutado todavía.
+
 ### B1. Fotos en Supabase Storage
 - Bucket `productos`: público para leer por URL, 5 MB máximo, solo JPG, PNG, WebP o AVIF (sin SVG).
 - Políticas en `storage.objects`:
@@ -100,6 +104,7 @@ final, en el orden que pidió Fernando.
 - **Marcar enviado por error:** confirmación y evento. Deshacerlo no está previsto; se haría con SQL revisado.
 - **Concurrencia con un reembolso:** la función bloquea el pedido (`for update`), igual que `confirmar_pago`. No toca productos, así que no cambia el orden de bloqueo de la 0006.
 - **Subir archivos:** sin SVG, 5 MB como máximo, tipo revisado en el bucket y en el servidor.
+- **Revisión que "regresa":** si Javi resuelve un pedido con pago revertido y Mercado Pago repite el aviso `refunded`, `confirmar_pago` (0004) lo vuelve a poner en revisión, porque ve `requiere_revision = false`. Con otros motivos no pasa: ahí se compara el texto del motivo. Decidir en la etapa B si se acepta (es un aviso de más, no un daño) o si se ajusta `confirmar_pago` para no volver a marcar cuando `revision_resuelta_en` es posterior al reverso.
 - **Datos personales en pantalla:** solo admin; nada a los registros.
 
 ## Después (antes de lanzar)
