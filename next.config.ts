@@ -1,8 +1,13 @@
 import type { NextConfig } from "next";
 
+// Solo en `next dev`: el servidor de desarrollo acepta peticiones desde un
+// túnel de Cloudflare (*.trycloudflare.com) para la prueba pública con
+// Mercado Pago. En producción no se agrega nada.
+const desarrollo = process.env.NODE_ENV === "development";
+
 const nextConfig: NextConfig = {
-  /* config options here */
   cacheComponents: true,
+  ...(desarrollo && { allowedDevOrigins: ["*.trycloudflare.com"] }),
   partialPrefetching: true,
   experimental: {
     // Solo afecta a `next dev`: por defecto Next reusa las respuestas de fetch
