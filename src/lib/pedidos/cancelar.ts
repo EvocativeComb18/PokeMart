@@ -33,6 +33,7 @@ import {
 
 export type ResultadoCancelar =
   | "cancelado" // el pedido quedó cancelado y su stock devuelto
+  | "ya_cancelado" // ya estaba cancelado (por ejemplo, venció)
   | "ya_pagado" // estaba pagado: no se canceló
   | "revision" // hay un cobro que Javi debe revisar: no se canceló
   | "en_proceso" // el pago se está procesando: no se canceló
@@ -72,7 +73,7 @@ function segunEstado(
   if (pedido.estado === "pagado" || pedido.estado === "enviado") {
     return pedido.requiereRevision ? "revision" : "ya_pagado";
   }
-  if (pedido.estado === "cancelado") return pedido.requiereRevision ? "revision" : "cancelado";
+  if (pedido.estado === "cancelado") return pedido.requiereRevision ? "revision" : "ya_cancelado";
   return "reintentar";
 }
 

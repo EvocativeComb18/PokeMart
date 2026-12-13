@@ -121,15 +121,16 @@ async function Resultado({
   const mostrarDetalle = pedidoValido !== undefined && pedidoValido === pedido.id;
   const detalle = mostrarDetalle ? <Detalle pedido={pedido} /> : null;
   // "Completar pago": solo con el uuid de ESTE pedido en la URL, si sigue
-  // pendiente, no ha vencido y Mercado Pago no canceló ni venció la orden. El
-  // servidor lo vuelve a revisar todo al pulsarlo.
+  // pendiente, no ha vencido y la orden de Mercado Pago sigue esperando pago
+  // (created o action_required; nunca en proceso, fallida, cancelada ni
+  // vencida). El servidor lo vuelve a revisar todo al pulsarlo.
   const estadoOrden = proceso?.orden?.status;
   const puedeCompletar =
     mostrarDetalle &&
     pedido.estado === "pendiente_pago" &&
     quedaTiempoParaPagar(pedido.venceEn) &&
-    estadoOrden !== "canceled" &&
-    estadoOrden !== "expired";
+    estadoOrden !== undefined &&
+    (estadoOrden === "created" || estadoOrden === "action_required");
   const completar = puedeCompletar ? <CompletarSiFalta pedidoId={pedido.id} /> : null;
 
   if (caso === "pagado") {

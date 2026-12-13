@@ -121,7 +121,6 @@ export function EsperarConfirmacion({
       return (
         <Mensaje titulo="El pago no se completó.">
           No se hizo ningún cargo. Puedes volver a intentarlo desde tu carrito.
-          {completar}
           {detalle}
           <Acciones carrito />
         </Mensaje>
@@ -150,7 +149,6 @@ export function EsperarConfirmacion({
             ? "Si se acredita, te enviaremos la confirmación por correo."
             : "Si se acredita, aparecerá como pagado al volver a abrir esta página."}{" "}
           Tu pedido es el #{numero}; no vuelvas a pagar.
-          {completar}
           {detalle}
           <Acciones />
         </Mensaje>

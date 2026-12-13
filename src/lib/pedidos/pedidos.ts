@@ -233,15 +233,20 @@ export async function confirmarPago(datos: {
 }
 
 // ── Pedido pendiente (aviso, "Completar pago", límite) ─────────────────
-// Margen: un pedido que vence en menos de esto ya no se ofrece para pagar
-// (la orden de Mercado Pago vence antes que el pedido).
-export const MARGEN_PENDIENTE_MS = 60_000;
+// La orden de Mercado Pago vence entre 1 y 2 minutos antes que el pedido
+// (vencimientoOrden). Se cuenta contra esa hora: con menos de 1 minuto útil
+// ya no se ofrece pagar.
+const ADELANTO_ORDEN_MS = 120_000;
+export const MARGEN_PENDIENTE_MS = ADELANTO_ORDEN_MS + 60_000;
+// Último estado visto de un pago que se está procesando: no se invita a
+// pagar otra vez ni se dice "sin pagar".
+const PAGO_EN_CURSO = new Set(["processing", "in_process"]);
 
 export type PedidoPendiente = {
   id: string;
   numero: number;
   venceEn: string;
-  // Minutos que faltan para que venza (redondeado hacia arriba, mínimo 1).
+  // Minutos completos que le quedan a la orden de Mercado Pago (mínimo 1).
   minutos: number;
   ordenId: string;
   // Enlace de pago guardado, revisado otra vez con la regla de la base.
@@ -255,6 +260,7 @@ type FilaPendiente = {
   vence_en: string;
   mp_orden_id: string | null;
   mp_checkout_url: string | null;
+  mp_estado: string | null;
   email: string;
   telefono: string;
 };
@@ -262,7 +268,7 @@ type FilaPendiente = {
 async function leerPendiente(pedidoId: string): Promise<FilaPendiente | null> {
   const { data, error } = await clienteServicio()
     .from("pedidos")
-    .select("id, numero, estado, vence_en, mp_orden_id, mp_checkout_url, email, telefono")
+    .select("id, numero, estado, vence_en, mp_orden_id, mp_checkout_url, mp_estado, email, telefono")
     .eq("id", pedidoId)
     .returns<FilaPendiente[]>()
     .maybeSingle();
@@ -278,11 +284,12 @@ function comoPendiente(fila: FilaPendiente | null, ahoraMs: number): PedidoPendi
   const restante = Date.parse(fila.vence_en) - ahoraMs;
   if (!Number.isFinite(restante) || restante <= MARGEN_PENDIENTE_MS) return null;
   if (!fila.mp_orden_id || !esUrlCheckoutMp(fila.mp_checkout_url)) return null;
+  if (fila.mp_estado && PAGO_EN_CURSO.has(fila.mp_estado)) return null;
   return {
     id: fila.id,
     numero: fila.numero,
     venceEn: fila.vence_en,
-    minutos: Math.max(1, Math.ceil(restante / 60_000)),
+    minutos: Math.max(1, Math.floor((restante - ADELANTO_ORDEN_MS) / 60_000)),
     ordenId: fila.mp_orden_id,
     checkoutUrl: fila.mp_checkout_url,
   };

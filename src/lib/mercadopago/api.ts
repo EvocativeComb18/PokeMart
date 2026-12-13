@@ -278,8 +278,11 @@ export async function cancelarOrden(ordenId: string, pedidoId: string): Promise<
       method: "POST",
       headers: {
         Authorization: `Bearer ${token()}`,
-        // Un reintento del mismo pedido no hace otra cancelación.
-        "X-Idempotency-Key": `cancelar-${pedidoId}`,
+        // Una llave por intento: cancelar ya es idempotente en Mercado Pago, y
+        // una llave fija haría que un reintento recibiera la respuesta GUARDADA
+        // del primer intento (por ejemplo un 409 de cuando el pago estaba en
+        // proceso) y el pedido nunca se pudiera cancelar.
+        "X-Idempotency-Key": `cancelar-${pedidoId}-${crypto.randomUUID()}`,
       },
       cache: "no-store",
       signal: AbortSignal.timeout(LIMITE_MS),

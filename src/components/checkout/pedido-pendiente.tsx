@@ -49,6 +49,8 @@ function textoCancelacion(
   switch (resultado) {
     case "cancelado":
       return `Cancelamos tu pedido #${numero} y liberamos sus piezas.`;
+    case "ya_cancelado":
+      return `Tu pedido #${numero} ya estaba cancelado y sus piezas se liberaron.`;
     case "ya_pagado":
       return `Tu pedido #${numero} ya estaba pagado, así que no lo cancelamos.`;
     case "revision":
