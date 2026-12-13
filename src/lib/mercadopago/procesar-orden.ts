@@ -9,8 +9,11 @@ import "server-only";
 //    Si quien llama esperaba otro pedido, no se confirma nada.
 // 3. Traduce el estado de la orden y llama a confirmar_pago, que revisa en la
 //    base el monto pagado y la moneda contra el pedido y es idempotente.
+// 4. Si el pedido quedó pagado (o ya lo estaba), manda el correo de
+//    confirmación si aún no salió (nunca falla por el correo).
 
 import { esUuid } from "@/lib/carrito/reglas";
+import { enviarCorreoPago } from "@/lib/correo/confirmacion-pago";
 import {
   confirmarPago,
   liberarPedidosVencidos,
@@ -35,6 +38,8 @@ export type DependenciasOrden = {
   liberarPedidosVencidos: () => Promise<void>;
   // Solo para el diagnóstico: total del pedido en centavos (null si no existe).
   totalPedido: (pedidoId: string) => Promise<number | null>;
+  // Correo de confirmación de pago (no lanza errores).
+  enviarCorreoPago: (pedidoId: string) => Promise<unknown>;
 };
 
 const reales: DependenciasOrden = {
@@ -42,6 +47,7 @@ const reales: DependenciasOrden = {
   confirmarPago,
   liberarPedidosVencidos,
   totalPedido: async (id) => (await obtenerPedidoPublico(id))?.totalCentavos ?? null,
+  enviarCorreoPago,
 };
 
 // Resultados con los que la orden SÍ quedó reconocida como pagada.
@@ -139,6 +145,9 @@ export async function procesarOrden(
   registrarInfo("pagos", { pedido: referencia, orden: ordenId, confirmar_pago: resultado });
   if (!RECONOCIDOS.has(resultado)) {
     await diagnosticar(orden, { confirmarPago: resultado }, referencia, deps);
+  } else {
+    // Pagado: correo de confirmación si aún no se envió (reclamo atómico).
+    await deps.enviarCorreoPago(referencia).catch(() => {});
   }
 
   // Liberación perezosa de otros pedidos vencidos (si falla, solo se registra).

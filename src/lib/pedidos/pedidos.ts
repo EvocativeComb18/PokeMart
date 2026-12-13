@@ -316,3 +316,50 @@ export async function obtenerPedidoPendienteDeContacto(
     fila.email === contacto.email.trim().toLowerCase() || fila.telefono === contacto.telefono.trim();
   return mismo ? comoPendiente(fila, ahoraMs) : null;
 }
+
+// ── Correo de confirmación de pago (0005) ───────────────────────────────
+// reclamar: true UNA sola vez (atómico) si el pedido está pagado y su correo
+// no se ha enviado. marcar: el envío salió bien. liberar: falló, se podrá
+// reintentar. Si la base falla, se registra el código y se devuelve false
+// (el correo nunca hace fallar el webhook ni la página).
+async function rpcCorreo(
+  funcion: "reclamar_correo_pago" | "marcar_correo_pago_enviado" | "liberar_correo_pago",
+  pedidoId: string,
+): Promise<boolean> {
+  try {
+    const { data, error } = await clienteServicio().rpc(funcion, { p_pedido: pedidoId });
+    if (error) {
+      registrarError(`pedidos/${funcion}`, error, { pedido: pedidoId });
+      return false;
+    }
+    return data === true;
+  } catch (error) {
+    registrarError(`pedidos/${funcion}`, error, { pedido: pedidoId });
+    return false;
+  }
+}
+
+export const reclamarCorreoPago = (id: string) => rpcCorreo("reclamar_correo_pago", id);
+export const marcarCorreoPagoEnviado = (id: string) => rpcCorreo("marcar_correo_pago_enviado", id);
+export const liberarCorreoPago = (id: string) => rpcCorreo("liberar_correo_pago", id);
+
+// Lo único que necesita el correo: el correo del comprador (para mandarlo,
+// nunca se registra) y el pedido sin datos personales. Sin nombre, teléfono
+// ni dirección.
+export type DatosCorreoPago = { email: string; pedido: PedidoPublico };
+
+export async function obtenerDatosCorreoPago(pedidoId: string): Promise<DatosCorreoPago | null> {
+  const { data, error } = await clienteServicio()
+    .from("pedidos")
+    .select("email")
+    .eq("id", pedidoId)
+    .returns<{ email: string }[]>()
+    .maybeSingle();
+  if (error) {
+    registrarError("pedidos/obtener_correo", error, { pedido: pedidoId });
+    throw new Error("No se pudo leer el pedido.");
+  }
+  if (!data) return null;
+  const pedido = await obtenerPedidoPublico(pedidoId);
+  return pedido ? { email: data.email, pedido } : null;
+}

@@ -10,6 +10,7 @@ import { formatoMXN } from "@/lib/dinero";
 import { esUuid } from "@/lib/carrito/reglas";
 import { ID_MP } from "@/lib/mercadopago/api";
 import { casoResultado } from "@/lib/mercadopago/caso-resultado";
+import { correoConfigurado } from "@/lib/correo/resend";
 import { procesarOrden, type ResultadoProceso } from "@/lib/mercadopago/procesar-orden";
 import {
   obtenerPedidoPublico,
@@ -134,7 +135,10 @@ async function Resultado({
   if (caso === "pagado") {
     return (
       <Mensaje titulo="¡Gracias! Tu pago se confirmó.">
-        Tu pedido #{pedido.numero} está pagado. Te avisaremos por correo cuando lo enviemos.
+        Tu pedido #{pedido.numero} está pagado.{" "}
+        {correoConfigurado()
+          ? "Te enviaremos la confirmación a tu correo."
+          : "Guarda tu número de pedido."}
         <VaciarCarrito />
         {detalle}
         <Acciones />
@@ -187,6 +191,7 @@ async function Resultado({
         numero={pedido.numero}
         detalle={detalle}
         puedeCompletar={puedeCompletar}
+        conCorreo={correoConfigurado()}
       />
     );
   }

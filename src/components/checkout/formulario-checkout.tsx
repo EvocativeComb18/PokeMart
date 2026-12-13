@@ -116,7 +116,7 @@ export function FormularioCheckout() {
               maxLength={LARGOS.nombre[1]} valor={valores.nombre} error={errores.nombre} />
             <CampoTexto campo="email" etiqueta="Correo electrónico" tipo="email" autoComplete="email"
               maxLength={LARGOS.email[1]} valor={valores.email} error={errores.email}
-              ayuda="Aquí te avisaremos del estado de tu pedido." />
+              ayuda="Lo usamos para tu pedido y para el pago con Mercado Pago." />
             <CampoTexto campo="telefono" etiqueta="Teléfono (10 dígitos)" tipo="tel"
               autoComplete="tel-national" inputMode="tel" maxLength={20}
               valor={valores.telefono} error={errores.telefono} />

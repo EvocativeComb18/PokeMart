@@ -1,0 +1,86 @@
+import "server-only";
+
+// Envío de correos con Resend, con fetch y sin dependencias nuevas.
+// POST https://api.resend.com/emails
+//
+// Variables (en .env.local; ver .env.example):
+// - RESEND_API_KEY     : llave de Resend. Solo viaja en el header
+//                        Authorization hacia api.resend.com. Nunca se registra.
+// - CORREO_REMITENTE   : por ejemplo "PokeMart <onboarding@resend.dev>".
+// - CORREO_REDIRIGIR_A : SOLO fuera de producción. Manda todos los correos a
+//                        esa dirección (el comprador de prueba de Mercado Pago
+//                        tiene un correo inventado). Con NODE_ENV=production
+//                        se ignora siempre.
+// Sin RESEND_API_KEY o sin CORREO_REMITENTE no se envía nada.
+//
+// Registros: solo el código HTTP y el id del pedido. Nunca la dirección, el
+// contenido ni la respuesta de Resend.
+
+import { registrarError } from "@/lib/registro";
+
+const API = "https://api.resend.com/emails";
+const LIMITE_MS = 10_000;
+
+// Dirección simple, sin saltos de línea ni espacios (no es una validación
+// completa: la base ya validó el correo del pedido).
+const DIRECCION = /^[^@\s<>",;]{1,64}@[^@\s<>",;]{1,255}$/;
+
+export function correoConfigurado(): boolean {
+  return Boolean(process.env.RESEND_API_KEY && process.env.CORREO_REMITENTE);
+}
+
+// A quién se manda de verdad: al comprador, o a CORREO_REDIRIGIR_A fuera de
+// producción. null si la dirección no sirve.
+export function destinatarioReal(email: string): { para: string; redirigido: boolean } | null {
+  const redirigir = process.env.CORREO_REDIRIGIR_A?.trim();
+  if (redirigir && process.env.NODE_ENV !== "production") {
+    return DIRECCION.test(redirigir) ? { para: redirigir, redirigido: true } : null;
+  }
+  return DIRECCION.test(email) ? { para: email, redirigido: false } : null;
+}
+
+export type ResultadoEnvio = "enviado" | "error";
+
+export async function enviarCorreo(datos: {
+  para: string;
+  asunto: string;
+  html: string;
+  texto: string;
+  // Misma llave = Resend no lo manda dos veces (durante 24 horas).
+  llaveIdempotencia: string;
+  // Solo para el registro de errores.
+  pedidoId: string;
+}): Promise<ResultadoEnvio> {
+  const llave = process.env.RESEND_API_KEY;
+  const remitente = process.env.CORREO_REMITENTE;
+  if (!llave || !remitente) return "error";
+
+  let respuesta: Response;
+  try {
+    respuesta = await fetch(API, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${llave}`,
+        "Content-Type": "application/json",
+        "Idempotency-Key": datos.llaveIdempotencia,
+      },
+      body: JSON.stringify({
+        from: remitente,
+        to: [datos.para],
+        subject: datos.asunto,
+        html: datos.html,
+        text: datos.texto,
+      }),
+      cache: "no-store",
+      signal: AbortSignal.timeout(LIMITE_MS),
+    });
+  } catch (error) {
+    registrarError("correo/red", error, { pedido: datos.pedidoId });
+    return "error";
+  }
+  // La respuesta no se usa ni se registra.
+  await respuesta.body?.cancel().catch(() => {});
+  if (respuesta.ok) return "enviado";
+  registrarError("correo/resend", undefined, { http: respuesta.status, pedido: datos.pedidoId });
+  return "error";
+}

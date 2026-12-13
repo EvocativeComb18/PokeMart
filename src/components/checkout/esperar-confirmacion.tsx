@@ -28,12 +28,15 @@ export function EsperarConfirmacion({
   numero,
   detalle,
   puedeCompletar,
+  conCorreo,
 }: {
   pedidoId: string;
   numero: number;
   detalle: ReactNode;
   // El servidor decidió que el pedido aún se puede pagar (lo vuelve a revisar al pulsar).
   puedeCompletar: boolean;
+  // Hay correo configurado (si no, los textos no prometen un correo).
+  conCorreo: boolean;
 }) {
   const completar = puedeCompletar ? <CompletarSiFalta pedidoId={pedidoId} /> : null;
   const [vista, setVista] = useState<Vista>("confirmando");
@@ -98,7 +101,8 @@ export function EsperarConfirmacion({
     case "pagado":
       return (
         <Mensaje titulo="¡Gracias! Tu pago se confirmó.">
-          Tu pedido #{numero} está pagado. Te avisaremos por correo cuando lo enviemos.
+          Tu pedido #{numero} está pagado.{" "}
+          {conCorreo ? "Te enviaremos la confirmación a tu correo." : "Guarda tu número de pedido."}
           <VaciarCarrito />
           {detalle}
           <Acciones />
@@ -142,8 +146,10 @@ export function EsperarConfirmacion({
     case "en_proceso":
       return (
         <Mensaje titulo="Tu pago está en proceso.">
-          Si se acredita, te avisaremos por correo. Tu pedido es el #{numero}; no vuelvas a
-          pagar.
+          {conCorreo
+            ? "Si se acredita, te enviaremos la confirmación por correo."
+            : "Si se acredita, aparecerá como pagado al volver a abrir esta página."}{" "}
+          Tu pedido es el #{numero}; no vuelvas a pagar.
           {completar}
           {detalle}
           <Acciones />
