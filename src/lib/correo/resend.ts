@@ -19,7 +19,9 @@ import "server-only";
 import { registrarError } from "@/lib/registro";
 
 const API = "https://api.resend.com/emails";
-const LIMITE_MS = 10_000;
+// Tiempo máximo de espera a Resend. Si se agota, el envío cuenta como
+// fallido: se libera el reclamo y se reintenta en el siguiente aviso o visita.
+const LIMITE_MS = 5_000;
 
 // Dirección simple, sin saltos de línea ni espacios (no es una validación
 // completa: la base ya validó el correo del pedido).

@@ -12,6 +12,8 @@ import "server-only";
 //    moneda y monto. Un aviso repetido no cambia nada dos veces (idempotente).
 // 4. Si la API de Mercado Pago o la base fallan: 500, para que Mercado Pago
 //    reintente más tarde.
+// 5. El correo de confirmación de pago NO se espera: procesarOrden lo
+//    programa con after() y se manda después de responder 200.
 //
 // La URL de este webhook se configura en el panel de Mercado Pago (Webhooks,
 // evento "Order (Mercado Pago)"); la orden no lleva una URL propia.
