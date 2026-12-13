@@ -48,15 +48,24 @@ export function textoFirmado(dataId: string | null, requestId: string | null, ts
   return partes.join(";") + ";";
 }
 
-export function verificarFirma(datos: {
+type DatosFirma = {
   xSignature: string | null;
   xRequestId: string | null;
   dataId: string | null;
   secreto: string;
-}): boolean {
-  if (!datos.secreto) return false;
+};
+
+export function verificarFirma(datos: DatosFirma): boolean {
+  return varianteFirma(datos) !== null;
+}
+
+// Qué variante de data.id coincidió (para la prueba real y dejar solo la
+// correcta): "tal_cual" o "minusculas". null si la firma no es válida.
+// Si data.id no tiene mayúsculas, las dos son iguales y se reporta "tal_cual".
+export function varianteFirma(datos: DatosFirma): "tal_cual" | "minusculas" | null {
+  if (!datos.secreto) return null;
   const firma = leerFirma(datos.xSignature);
-  if (!firma) return false;
+  if (!firma) return null;
 
   const dataId = datos.dataId?.trim() || null;
   const requestId = datos.xRequestId?.trim() || null;
@@ -65,14 +74,16 @@ export function verificarFirma(datos: {
   const candidatos = [dataId];
   if (dataId && dataId !== dataId.toLowerCase()) candidatos.push(dataId.toLowerCase());
 
-  let valida = false;
-  for (const candidato of candidatos) {
+  let variante: "tal_cual" | "minusculas" | null = null;
+  for (const [i, candidato] of candidatos.entries()) {
     const esperado = createHmac("sha256", datos.secreto)
       .update(textoFirmado(candidato, requestId, firma.ts))
       .digest();
     // Comparación en tiempo constante: tarda lo mismo aunque la firma esté
     // "casi" bien, para no dar pistas a quien intente adivinarla.
-    if (recibido.length === esperado.length && timingSafeEqual(recibido, esperado)) valida = true;
+    if (recibido.length === esperado.length && timingSafeEqual(recibido, esperado)) {
+      variante ??= i === 0 ? "tal_cual" : "minusculas";
+    }
   }
-  return valida;
+  return variante;
 }

@@ -74,6 +74,12 @@ async function Resultado({
   const urlContradictoria =
     pedidoValido !== undefined && referenciaValida !== undefined && pedidoValido !== referenciaValida;
   const pedidoEsperado = pedidoValido ?? referenciaValida;
+  // PENDIENTE de la prueba real: ¿Mercado Pago agrega order_id al regresar?
+  // Solo "si"/"no" y el id del pedido (nada de la URL más).
+  registrarInfo("resultado/regreso", {
+    pedido: pedidoValido,
+    con_order_id: ordenUrl === undefined ? "no" : ordenUrl && ID_MP.test(ordenUrl) ? "si" : "invalido",
+  });
 
   let proceso: ResultadoProceso | null = null;
   let pedido: PedidoPublico | null = null;
