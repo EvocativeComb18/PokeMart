@@ -52,19 +52,6 @@ export async function listarProductosAdmin(filtro: FiltroPublicacion): Promise<P
   return data ?? [];
 }
 
-export async function contarProductosAdmin(): Promise<{ borradores: number; publicados: number }> {
-  const supabase = await createClient();
-  const [b, p] = await Promise.all([
-    supabase.from("productos").select("id", { count: "exact", head: true }).eq("activa", false),
-    supabase.from("productos").select("id", { count: "exact", head: true }).eq("activa", true),
-  ]);
-  if (b.error || p.error) {
-    registrarError("admin/productos/contar", b.error ?? p.error);
-    throw new Error("No se pudieron contar los productos.");
-  }
-  return { borradores: b.count ?? 0, publicados: p.count ?? 0 };
-}
-
 export async function obtenerProductoAdmin(id: string): Promise<ProductoAdmin | null> {
   const supabase = await createClient();
   const { data, error } = await supabase
@@ -107,10 +94,27 @@ export async function actualizarProducto(
   datos: DatosProducto,
   actualizadoEn: string,
 ): Promise<ResultadoEscritura> {
+  return actualizarCampos(id, datos, actualizadoEn);
+}
+
+// Igual, pero solo la lista de fotos (acciones de subir y quitar fotos).
+export async function actualizarFotosProducto(
+  id: string,
+  fotos: string[],
+  actualizadoEn: string,
+): Promise<ResultadoEscritura> {
+  return actualizarCampos(id, { fotos }, actualizadoEn);
+}
+
+async function actualizarCampos(
+  id: string,
+  campos: DatosProducto | { fotos: string[] },
+  actualizadoEn: string,
+): Promise<ResultadoEscritura> {
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("productos")
-    .update(datos)
+    .update(campos)
     .eq("id", id)
     .eq("updated_at", actualizadoEn)
     .select("id");
@@ -130,4 +134,34 @@ export async function actualizarProducto(
   // Solo es un cambio concurrente si updated_at de verdad es otro; si es el
   // mismo, la base no dejó escribir (por ejemplo, ya no es admin).
   return { ok: false, motivo: actual.updated_at !== actualizadoEn ? "cambio_concurrente" : "no_autorizado" };
+}
+
+// ── Fotos en Storage (bucket "productos"), con la sesión del admin ─────
+// Las políticas de 0008 dejan subir y borrar solo a is_admin().
+const BUCKET = "productos";
+
+export async function subirArchivoFoto(nombre: string, bytes: Uint8Array, contentType: string): Promise<boolean> {
+  const supabase = await createClient();
+  const { error } = await supabase.storage.from(BUCKET).upload(nombre, bytes, {
+    contentType,
+    upsert: false,
+    cacheControl: "31536000",
+  });
+  if (error) {
+    // Solo un código corto; el mensaje de Storage no se registra.
+    registrarError("admin/fotos/subir", { code: (error as { statusCode?: string }).statusCode ?? error.name });
+    return false;
+  }
+  return true;
+}
+
+export async function borrarArchivoFoto(nombre: string): Promise<void> {
+  const supabase = await createClient();
+  const { error } = await supabase.storage.from(BUCKET).remove([nombre]);
+  if (error) registrarError("admin/fotos/borrar", { code: error.name });
+}
+
+export async function obtenerFotosProducto(id: string): Promise<{ fotos: string[]; updated_at: string } | null> {
+  const p = await obtenerProductoAdmin(id);
+  return p ? { fotos: p.fotos ?? [], updated_at: p.updated_at } : null;
 }

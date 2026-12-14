@@ -50,7 +50,6 @@ const VALIDO = {
   precio: "1,299.50",
   cantidad: "3",
   descripcion: "Caja sellada.",
-  fotos: "/productos/etb-mega.jpg",
 };
 
 function deps(admin: typeof ADMIN | null) {
@@ -179,12 +178,8 @@ async function main() {
     v = validarProducto({ ...VALIDO, slug });
     ok(!v.ok && !!v.errores.slug, `slug "${slug}": error`);
   }
-  for (const fotos of ["https://evil.com/x.jpg", "/productos/../.env", "javascript:alert(1)", "/productos/x.svg", "/otra/x.jpg"]) {
-    v = validarProducto({ ...VALIDO, fotos });
-    ok(!v.ok && !!v.errores.fotos, `foto "${fotos}": error`);
-  }
-  v = validarProducto({ ...VALIDO, fotos: Array.from({ length: 9 }, (_, i) => `/productos/f${i}.jpg`).join("\n") });
-  ok(!v.ok && !!v.errores.fotos, "más de 8 fotos: error");
+  v = validarProducto({ ...VALIDO, fotos: "https://evil.com/x.jpg" });
+  ok(v.ok && !("fotos" in v.datos), "el formulario principal ignora un campo fotos (se manejan aparte)");
   v = validarProducto({ ...VALIDO, nombre: "x".repeat(121) });
   ok(!v.ok && !!v.errores.nombre, "nombre de 121 caracteres: error");
   v = validarProducto({ ...VALIDO, descripcion: "<script>alert(1)</script>" });

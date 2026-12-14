@@ -330,7 +330,13 @@ export async function obtenerPedidoPendienteDeContacto(
 // reintentar. Si la base falla, se registra el código y se devuelve false
 // (el correo nunca hace fallar el webhook ni la página).
 async function rpcCorreo(
-  funcion: "reclamar_correo_pago" | "marcar_correo_pago_enviado" | "liberar_correo_pago",
+  funcion:
+    | "reclamar_correo_pago"
+    | "marcar_correo_pago_enviado"
+    | "liberar_correo_pago"
+    | "reclamar_correo_envio"
+    | "marcar_correo_envio_enviado"
+    | "liberar_correo_envio",
   pedidoId: string,
 ): Promise<boolean> {
   try {
@@ -369,4 +375,37 @@ export async function obtenerDatosCorreoPago(pedidoId: string): Promise<DatosCor
   if (!data) return null;
   const pedido = await obtenerPedidoPublico(pedidoId);
   return pedido ? { email: data.email, pedido } : null;
+}
+
+// ── Correo "tu pedido va en camino" (0008) ──────────────────────────────
+// Igual que el de pago: reclamar (una sola vez, atómico) -> enviar ->
+// marcar o liberar. Solo service_role.
+export const reclamarCorreoEnvio = (id: string) => rpcCorreo("reclamar_correo_envio", id);
+export const marcarCorreoEnvioEnviado = (id: string) => rpcCorreo("marcar_correo_envio_enviado", id);
+export const liberarCorreoEnvio = (id: string) => rpcCorreo("liberar_correo_envio", id);
+
+// Lo único que necesita el correo de envío: el correo del comprador (para
+// mandarlo; nunca se registra), el número, la paquetería y la guía. Sin
+// nombre, teléfono ni dirección.
+export type DatosCorreoEnvio = {
+  email: string;
+  id: string;
+  numero: number;
+  paqueteria: string;
+  guia: string;
+};
+
+export async function obtenerDatosCorreoEnvio(pedidoId: string): Promise<DatosCorreoEnvio | null> {
+  const { data, error } = await clienteServicio()
+    .from("pedidos")
+    .select("id, email, numero, paqueteria, guia, estado")
+    .eq("id", pedidoId)
+    .returns<{ id: string; email: string; numero: number; paqueteria: string | null; guia: string | null; estado: string }[]>()
+    .maybeSingle();
+  if (error) {
+    registrarError("pedidos/obtener_correo_envio", error, { pedido: pedidoId });
+    throw new Error("No se pudo leer el pedido.");
+  }
+  if (!data || data.estado !== "enviado" || !data.paqueteria || !data.guia) return null;
+  return { id: data.id, email: data.email, numero: data.numero, paqueteria: data.paqueteria, guia: data.guia };
 }

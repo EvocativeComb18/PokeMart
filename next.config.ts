@@ -5,8 +5,21 @@ import type { NextConfig } from "next";
 // Mercado Pago. En producción no se agrega nada.
 const desarrollo = process.env.NODE_ENV === "development";
 
+// Fotos de productos subidas desde el panel: SOLO el bucket "productos" del
+// proyecto de Supabase configurado (ver src/lib/fotos.ts).
+function patronFotosSupabase(): URL[] {
+  try {
+    const url = new URL(process.env.NEXT_PUBLIC_SUPABASE_URL ?? "");
+    if (url.protocol !== "https:") return [];
+    return [new URL(`${url.origin}/storage/v1/object/public/productos/**`)];
+  } catch {
+    return [];
+  }
+}
+
 const nextConfig: NextConfig = {
   cacheComponents: true,
+  images: { remotePatterns: patronFotosSupabase() },
   ...(desarrollo && { allowedDevOrigins: ["*.trycloudflare.com"] }),
   partialPrefetching: true,
   experimental: {
@@ -15,6 +28,8 @@ const nextConfig: NextConfig = {
     // código. Eso hacía que el log repitiera "confirmar_pago=pagado" sin
     // llamar de verdad a la base. Apagado: cada línea del log es una llamada real.
     serverComponentsHmrCache: false,
+    // Subir fotos desde el panel (máximo 5 MB por foto, más el formulario).
+    serverActions: { bodySizeLimit: "6mb" },
   },
   turbopack: {
     rules: {

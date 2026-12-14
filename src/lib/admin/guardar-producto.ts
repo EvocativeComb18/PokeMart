@@ -66,7 +66,7 @@ export async function guardarProductoCon(
   if (!admin) return { ok: false, error: MENSAJES.no_autorizado };
 
   const entrada: Record<string, unknown> = {};
-  for (const campo of ["nombre", "slug", "tipo", "edicion", "rareza", "estado", "idioma", "precio", "cantidad", "descripcion", "fotos", "publicado"]) {
+  for (const campo of ["nombre", "slug", "tipo", "edicion", "rareza", "estado", "idioma", "precio", "cantidad", "descripcion", "publicado"]) {
     const v = formData.get(campo);
     entrada[campo] = typeof v === "string" ? v : undefined;
   }

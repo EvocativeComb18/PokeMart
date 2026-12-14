@@ -144,14 +144,9 @@ function Campos({
         <textarea id="descripcion" name="descripcion" rows={4} defaultValue={valores.descripcion ?? ""} maxLength={LIMITES_PRODUCTO.descripcion} className={clase(errores.descripcion)} />
       </Campo>
 
-      <Campo
-        nombre="fotos"
-        etiqueta="Fotos (una ruta por línea)"
-        error={errores.fotos}
-        ayuda="Por ahora, archivos dentro de public/productos/ (ej. /productos/etb-mega.jpg). Subir fotos llega en la etapa B."
-      >
-        <textarea id="fotos" name="fotos" rows={3} defaultValue={valores.fotos ?? ""} className={clase(errores.fotos)} />
-      </Campo>
+      {!id && (
+        <p className="text-[15px] text-muted">Las fotos se suben después de guardar el producto.</p>
+      )}
 
       <label className="flex items-center gap-3 text-[17px]">
         <input type="checkbox" name="publicado" value="si" defaultChecked={valores.publicado === "si"} className="size-5" />

@@ -25,5 +25,7 @@ export async function guardarProducto(
     return { intento, error: resultado.error, errores: resultado.errores, valores: resultado.valores };
   }
   // Fuera de cualquier try: redirect() funciona lanzando una señal especial.
-  redirect(`/admin/productos?aviso=${resultado.creado ? "creado" : "guardado"}`);
+  // Creado: a su página de edición para subir las fotos. Editado: a la lista.
+  if (resultado.creado) redirect(`/admin/productos/${resultado.id}?aviso=creado`);
+  redirect("/admin/productos?aviso=guardado");
 }

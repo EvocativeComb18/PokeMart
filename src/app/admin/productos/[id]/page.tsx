@@ -1,19 +1,31 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { FormularioProducto } from "@/components/admin/formulario-producto";
+import { GestorFotos } from "@/components/admin/gestor-fotos";
 import { MenuAdmin } from "@/components/admin/menu-admin";
 import { CONTENEDOR } from "@/components/contenedor";
 import { requireAdmin } from "@/lib/auth";
 import { esUuid } from "@/lib/carrito/reglas";
 import { obtenerProductoAdmin } from "@/lib/admin/productos";
+import { LIMITES_PRODUCTO } from "@/lib/admin/validar-producto";
+import type { Tipo } from "@/types/producto";
+
+// Mensajes fijos: el texto de la URL nunca se muestra tal cual.
+const AVISOS: Record<string, string> = {
+  creado: "Producto creado. Ahora puedes subir sus fotos.",
+  foto_subida: "Foto subida.",
+  foto_quitada: "Foto quitada.",
+};
 
 function centavosAPesos(c: number): string {
   return `${Math.floor(c / 100)}.${String(c % 100).padStart(2, "0")}`;
 }
 
-export default async function EditarProductoPage({ params }: PageProps<"/admin/productos/[id]">) {
+export default async function EditarProductoPage({ params, searchParams }: PageProps<"/admin/productos/[id]">) {
   const admin = await requireAdmin();
   const { id: crudo } = await params;
+  const p = await searchParams;
+  const aviso = typeof p.aviso === "string" ? AVISOS[p.aviso] : undefined;
   const id = crudo.toLowerCase();
   if (!esUuid(id)) notFound();
 
@@ -38,6 +50,11 @@ export default async function EditarProductoPage({ params }: PageProps<"/admin/p
           </>
         )}
       </p>
+      {aviso && (
+        <p role="status" className="mt-4 rounded-[18px] bg-[#30d158]/10 p-4 text-[15px]">
+          {aviso}
+        </p>
+      )}
       <FormularioProducto
         id={producto.id}
         actualizadoEn={producto.updated_at}
@@ -53,9 +70,17 @@ export default async function EditarProductoPage({ params }: PageProps<"/admin/p
           precio: centavosAPesos(producto.precio_centavos),
           cantidad: String(producto.cantidad),
           descripcion: producto.descripcion,
-          fotos: (producto.fotos ?? []).join("\n"),
           publicado: producto.activa ? "si" : "",
         }}
+      />
+      <GestorFotos
+        id={producto.id}
+        actualizadoEn={producto.updated_at}
+        fotos={producto.fotos ?? []}
+        nombre={producto.nombre}
+        slug={producto.slug}
+        tipo={producto.tipo as Tipo}
+        maximo={LIMITES_PRODUCTO.fotos}
       />
     </main>
   );

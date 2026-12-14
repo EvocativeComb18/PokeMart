@@ -1,6 +1,6 @@
 import Image from "next/image";
 import type { CSSProperties } from "react";
-import { esFotoLocal } from "@/lib/fotos";
+import { esFotoValida } from "@/lib/fotos";
 import type { Tipo } from "@/types/producto";
 
 // Pares de colores para el dibujo de respaldo (cuando el producto no tiene foto).
@@ -20,9 +20,9 @@ function colorPara(slug: string) {
   return COLORES[suma % COLORES.length];
 }
 
-// Regla de fotos en src/lib/fotos.ts. Cualquier otra cosa usa el dibujo de
-// respaldo.
-export { esFotoLocal } from "@/lib/fotos";
+// Reglas de fotos en src/lib/fotos.ts (locales o de Storage). Cualquier otra
+// cosa usa el dibujo de respaldo.
+export { esFotoLocal, esFotoValida } from "@/lib/fotos";
 
 type Props = {
   nombre: string;
@@ -45,7 +45,7 @@ export function ProductoImagen({
   className = "",
   prioridad,
 }: Props) {
-  const foto = fotos.find(esFotoLocal);
+  const foto = fotos.find(esFotoValida);
 
   // Mismo marco (proporción de carta) para todos, así la cuadrícula queda pareja.
   if (foto) {

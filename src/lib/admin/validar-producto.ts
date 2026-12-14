@@ -8,7 +8,6 @@
 import { normalizarBusqueda } from "@/lib/catalogo/busqueda";
 import { esSlugValido } from "@/lib/catalogo/filtros";
 import { pesosACentavos } from "@/lib/dinero";
-import { esFotoLocal } from "@/lib/fotos";
 import { ESTADOS, ESTADO_SELLADO, IDIOMAS, TIPOS, type Tipo } from "@/types/producto";
 
 export const CAMPOS_PRODUCTO = [
@@ -22,7 +21,6 @@ export const CAMPOS_PRODUCTO = [
   "precio",
   "cantidad",
   "descripcion",
-  "fotos",
   "publicado",
 ] as const;
 export type CampoProducto = (typeof CAMPOS_PRODUCTO)[number];
@@ -42,7 +40,8 @@ export type DatosProducto = {
   precio_centavos: number;
   cantidad: number;
   descripcion: string;
-  fotos: string[];
+  // Las fotos NO van aquí: se suben y se quitan aparte (acciones de fotos),
+  // así guardar el formulario nunca las sobrescribe con una lista vieja.
   activa: boolean;
 };
 
@@ -52,6 +51,7 @@ export const LIMITES_PRODUCTO = {
   rareza: 60,
   slug: 120,
   descripcion: 2000,
+  // Máximo de fotos por producto (lo revisa la acción de subir fotos).
   fotos: 8,
   cantidadMax: 100_000,
 } as const;
@@ -93,7 +93,6 @@ export function validarProducto(entrada: Record<string, unknown>): ResultadoVali
     : precioCrudo;
   const cantidadTexto = texto(entrada.cantidad, 10);
   const descripcion = texto(entrada.descripcion, LIMITES_PRODUCTO.descripcion);
-  const fotosTexto = texto(entrada.fotos, 2000);
   const publicado = entrada.publicado === "si" || entrada.publicado === "on";
 
   const valores: ValoresProducto = {
@@ -107,7 +106,6 @@ export function validarProducto(entrada: Record<string, unknown>): ResultadoVali
     precio: precioTexto,
     cantidad: cantidadTexto,
     descripcion,
-    fotos: fotosTexto,
     publicado: publicado ? "si" : "",
   };
 
@@ -158,19 +156,6 @@ export function validarProducto(entrada: Record<string, unknown>): ResultadoVali
     errores.descripcion = `Máximo ${LIMITES_PRODUCTO.descripcion} caracteres.`;
   }
 
-  // Una ruta por línea. Por ahora solo fotos locales /productos/...
-  const fotos = fotosTexto
-    .split(/\r?\n/)
-    .map((f) => f.trim())
-    .filter(Boolean);
-  if (fotos.length > LIMITES_PRODUCTO.fotos) {
-    errores.fotos = `Máximo ${LIMITES_PRODUCTO.fotos} fotos.`;
-  } else if (fotos.some((f) => !esFotoLocal(f))) {
-    errores.fotos = "Cada foto debe ser una ruta como /productos/archivo.jpg (jpg, png, webp o avif).";
-  } else if (new Set(fotos).size !== fotos.length) {
-    errores.fotos = "Hay fotos repetidas.";
-  }
-
   if (Object.keys(errores).length > 0 || !tipo || !idioma || precioCentavos === null) {
     return { ok: false, errores, valores: { ...valores, slug } };
   }
@@ -188,7 +173,6 @@ export function validarProducto(entrada: Record<string, unknown>): ResultadoVali
       precio_centavos: precioCentavos,
       cantidad,
       descripcion,
-      fotos,
       activa: publicado,
     },
   };

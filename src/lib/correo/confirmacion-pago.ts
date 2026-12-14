@@ -28,6 +28,7 @@ import {
   type PedidoPublico,
 } from "@/lib/pedidos/pedidos";
 import { registrarError, registrarInfo } from "@/lib/registro";
+import { escapar } from "./escapar";
 import { correoConfigurado, destinatarioReal, enviarCorreo, type ResultadoEnvio } from "./resend";
 
 export type DependenciasCorreo = {
@@ -52,14 +53,6 @@ const reales: DependenciasCorreo = {
   sitio: () => urlDelSitio().origin,
 };
 
-function escapar(texto: string): string {
-  return texto
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;");
-}
 
 const AVISO_INDEPENDIENTE =
   "PokeMart es una tienda independiente; no está afiliada ni respaldada por The Pokémon Company ni Nintendo.";
