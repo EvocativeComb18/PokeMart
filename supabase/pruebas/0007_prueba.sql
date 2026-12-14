@@ -55,8 +55,10 @@ begin
     (select total_centavos from public.pedidos where id = v_revision), 'MXN');
   -- B: Javi ya lo envió (como lo hará el panel admin).
   update public.pedidos set estado = 'enviado', enviado_en = now() where id = v_enviado;
-  -- C: el mismo cobro llega reembolsado -> pagado pero en revisión.
-  perform public.confirmar_pago(v_revision, 'ORD07C', 'refunded',
+  -- C: llega un SEGUNDO cobro aprobado -> pagado, en revisión (pago
+  --    duplicado) y con mp_estado = 'approved'. Así la prueba 3 revisa solo
+  --    la regla de revisión (la 0008 además exige mp_estado = 'approved').
+  perform public.confirmar_pago(v_revision, 'ORD07D', 'approved',
     (select total_centavos from public.pedidos where id = v_revision), 'MXN');
 
   -- 1. Pedido pagado y sin revisión: se reclama UNA sola vez (igual que antes).
@@ -75,7 +77,8 @@ begin
   -- 3. DEBE FALLAR: pedido pagado EN REVISIÓN no se puede reclamar.
   v_ok := public.reclamar_correo_pago(v_revision);
   r := r || case when not v_ok
-                  and (select estado = 'pagado' and requiere_revision from public.pedidos where id = v_revision)
+                  and (select estado = 'pagado' and requiere_revision and mp_estado = 'approved'
+                       from public.pedidos where id = v_revision)
                   and (select correo_pago_reclamado_en is null from public.pedidos where id = v_revision)
              then 'OK   ' else 'FALLA' end
          || ' 3. pedido pagado en revisión: no se puede reclamar el correo' || E'\n';

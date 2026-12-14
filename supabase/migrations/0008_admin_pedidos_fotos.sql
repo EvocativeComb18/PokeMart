@@ -21,6 +21,8 @@
 --      envía aunque se haya resuelto su revisión. La guía se escribe a mano.
 --    · admin_resolver_revision(pedido, nota): quita requiere_revision y
 --      guarda la nota, quién y cuándo. El motivo original queda en el evento.
+--    · admin_corregir_guia(pedido, paqueteria, guia): corrige paquetería y
+--      guía de un pedido YA enviado (por si Javi se equivocó al escribirla).
 --    · admin_contadores(): números para el inicio del panel.
 -- 3. Correo "tu pedido va en camino": columnas y funciones para reclamarlo
 --    una sola vez (igual que el correo de pago, 0005/0007). Solo service_role.
@@ -99,7 +101,7 @@ create table public.pedidos_eventos (
   id         bigint generated always as identity primary key,
   pedido_id  uuid not null references public.pedidos (id) on delete restrict,
   admin_id   uuid not null,
-  accion     text not null check (accion in ('marcado_enviado', 'revision_resuelta')),
+  accion     text not null check (accion in ('marcado_enviado', 'revision_resuelta', 'guia_corregida')),
   -- Texto corto SIN datos personales (motivo de revisión, paquetería...).
   detalle    text not null default '' check (char_length(detalle) <= 300),
   creado_en  timestamptz not null default now()
@@ -197,6 +199,45 @@ begin
   values (p_pedido, (select auth.uid()), 'revision_resuelta', left(coalesce(v.motivo_revision, ''), 300));
 
   return 'resuelto';
+end;
+$$;
+
+-- Corrige paquetería y guía de un pedido YA enviado. Mismos formatos que
+-- admin_marcar_enviado. Respuestas: corregida | sin_cambios | no_enviado | no_existe
+-- Errores: 'no_autorizado' (42501) y 'datos_invalidos' (P0001).
+create function public.admin_corregir_guia(p_pedido uuid, p_paqueteria text, p_guia text)
+returns text
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v public.pedidos%rowtype;
+  v_paq text := btrim(p_paqueteria);
+  v_guia text := btrim(p_guia);
+begin
+  if not coalesce(public.is_admin(), false) then
+    raise exception 'no_autorizado' using errcode = '42501';
+  end if;
+  if p_pedido is null
+     or v_paq is null or v_paq !~ '^[A-Za-zÁÉÍÓÚÜÑáéíóúüñ0-9][A-Za-zÁÉÍÓÚÜÑáéíóúüñ0-9 .&-]{1,59}$'
+     or v_guia is null or v_guia !~ '^[A-Za-z0-9][A-Za-z0-9 -]{2,59}$' then
+    raise exception 'datos_invalidos' using errcode = 'P0001';
+  end if;
+
+  select * into v from public.pedidos where id = p_pedido for update;
+  if not found then return 'no_existe'; end if;
+  if v.estado <> 'enviado' then return 'no_enviado'; end if;
+  if v.paqueteria is not distinct from v_paq and v.guia is not distinct from v_guia then
+    return 'sin_cambios';
+  end if;
+
+  update public.pedidos set paqueteria = v_paq, guia = v_guia where id = p_pedido;
+
+  insert into public.pedidos_eventos (pedido_id, admin_id, accion, detalle)
+  values (p_pedido, (select auth.uid()), 'guia_corregida', left(v_paq, 60));
+
+  return 'corregida';
 end;
 $$;
 
@@ -431,11 +472,13 @@ $$;
 revoke execute on function
   public.admin_marcar_enviado(uuid, text, text),
   public.admin_resolver_revision(uuid, text),
+  public.admin_corregir_guia(uuid, text, text),
   public.admin_contadores()
   from public, anon, service_role;
 grant execute on function
   public.admin_marcar_enviado(uuid, text, text),
   public.admin_resolver_revision(uuid, text),
+  public.admin_corregir_guia(uuid, text, text),
   public.admin_contadores()
   to authenticated;
 

@@ -9,7 +9,11 @@
 -- Simula usuarios con request.jwt.claims (igual que la API).
 --
 -- Resultado esperado: un "ERROR" que empieza con
--- "RESULTADO DE LAS PRUEBAS 0008" y donde las 19 líneas dicen OK.
+-- "RESULTADO DE LAS PRUEBAS 0008" y donde las 26 líneas dicen OK.
+--
+-- Ojo: el rechazo de SVG y de archivos de más de 5 MB lo hace el servicio
+-- de Storage al subir por su API, no la base. Aquí se revisa la configuración
+-- del bucket (prueba 16); el rechazo real se prueba subiendo desde el panel.
 
 begin;
 
@@ -25,6 +29,7 @@ declare
   v_res text;
   v_n integer;
   v_j jsonb;
+  v_obj text := 'prueba-0008-' || gen_random_uuid() || '.jpg';
   v_c1 jsonb := jsonb_build_object(
     'nombre', 'Prueba Ocho', 'email', 'p8.uno@example.com', 'telefono', '5500000081',
     'calle_numero', 'Calle 1 #2', 'colonia', 'Centro', 'codigo_postal', '01000',
@@ -64,7 +69,19 @@ begin
     perform set_config('role', 'none', true);
   exception when insufficient_privilege then v_n := v_n + 1; perform set_config('role', 'none', true);
   end;
-  r := r || case when v_n = 2 then 'OK   ' else 'FALLA' end || ' 1. anon no ejecuta funciones del panel (' || v_n || '/2)' || E'\n';
+  begin
+    perform set_config('role', 'service_role', true);
+    perform public.admin_marcar_enviado(v_pagado, 'DHL', 'ABC123');
+    perform set_config('role', 'none', true);
+  exception when insufficient_privilege then v_n := v_n + 1; perform set_config('role', 'none', true);
+  end;
+  begin
+    perform set_config('role', 'service_role', true);
+    perform public.admin_corregir_guia(v_pagado, 'DHL', 'ABC123');
+    perform set_config('role', 'none', true);
+  exception when insufficient_privilege then v_n := v_n + 1; perform set_config('role', 'none', true);
+  end;
+  r := r || case when v_n = 4 then 'OK   ' else 'FALLA' end || ' 1. anon (sin sesión) y service_role no ejecutan funciones del panel (' || v_n || '/4)' || E'\n';
 
   -- 2. Usuario con sesión que NO es admin: 'no_autorizado' y nada cambia.
   perform set_config('request.jwt.claims', json_build_object('sub', v_otro, 'role', 'authenticated')::text, true);
@@ -93,17 +110,50 @@ begin
     perform set_config('role', 'none', true);
     if sqlerrm = 'no_autorizado' then v_n := v_n + 1; end if;
   end;
-  r := r || case when v_n = 3
+  begin
+    perform set_config('role', 'authenticated', true);
+    perform public.admin_corregir_guia(v_pagado, 'DHL', 'ABC123');
+    perform set_config('role', 'none', true);
+  exception when insufficient_privilege then
+    perform set_config('role', 'none', true);
+    if sqlerrm = 'no_autorizado' then v_n := v_n + 1; end if;
+  end;
+  r := r || case when v_n = 4
                   and (select estado from public.pedidos where id = v_pagado) = 'pagado'
                   and (select requiere_revision from public.pedidos where id = v_revision)
              then 'OK   ' else 'FALLA' end
-         || ' 2. usuario sin rol admin: no_autorizado en las 3 funciones y nada cambia (' || v_n || '/3)' || E'\n';
+         || ' 2. usuario sin rol admin: no_autorizado en las 4 funciones y nada cambia (' || v_n || '/4)' || E'\n';
 
   -- 3. Usuario sin rol admin no ve eventos.
   perform set_config('role', 'authenticated', true);
   select count(*) into v_n from public.pedidos_eventos;
   perform set_config('role', 'none', true);
   r := r || case when v_n = 0 then 'OK   ' else 'FALLA' end || ' 3. usuario sin rol admin no ve eventos' || E'\n';
+
+  -- 20. Storage: un usuario sin rol admin NO puede subir ni listar.
+  v_n := 0;
+  begin
+    perform set_config('role', 'authenticated', true);
+    insert into storage.objects (bucket_id, name) values ('productos', v_obj);
+    perform set_config('role', 'none', true);
+  exception when insufficient_privilege then v_n := v_n + 1; perform set_config('role', 'none', true);
+  end;
+  -- Un archivo subido por el sistema (como postgres) para probar la lectura.
+  insert into storage.objects (bucket_id, name) values ('productos', 'otro-' || v_obj);
+  perform set_config('role', 'authenticated', true);
+  if (select count(*) from storage.objects where bucket_id = 'productos') = 0 then v_n := v_n + 1; end if;
+  perform set_config('role', 'none', true);
+  begin
+    perform set_config('role', 'anon', true);
+    insert into storage.objects (bucket_id, name) values ('productos', 'anon-' || v_obj);
+    perform set_config('role', 'none', true);
+  exception when insufficient_privilege then v_n := v_n + 1; perform set_config('role', 'none', true);
+  end;
+  perform set_config('role', 'anon', true);
+  if (select count(*) from storage.objects where bucket_id = 'productos') = 0 then v_n := v_n + 1; end if;
+  perform set_config('role', 'none', true);
+  r := r || case when v_n = 4 then 'OK   ' else 'FALLA' end
+         || ' 20. Storage: sin rol admin y sin sesión no suben ni listan (' || v_n || '/4)' || E'\n';
 
   -- ── Como admin ───────────────────────────────────────────────────────
   perform set_config('request.jwt.claims', json_build_object('sub', v_admin, 'role', 'authenticated')::text, true);
@@ -293,6 +343,68 @@ begin
                   and (select not requiere_revision from public.pedidos where id = v_revision)
              then 'OK   ' else 'FALLA' end
          || ' 19. correo de pago: no se reclama con pago revertido aunque esté resuelto' || E'\n';
+
+  -- 21. Storage: el admin sí sube y lista.
+  begin
+    perform set_config('role', 'authenticated', true);
+    insert into storage.objects (bucket_id, name) values ('productos', v_obj);
+    select count(*) into v_n from storage.objects where bucket_id = 'productos' and name in (v_obj, 'otro-' || v_obj);
+    perform set_config('role', 'none', true);
+  exception when others then
+    perform set_config('role', 'none', true);
+    v_n := -1;
+  end;
+  r := r || case when v_n = 2 then 'OK   ' else 'FALLA' end || ' 21. Storage: el admin sube y lista (' || v_n || '/2)' || E'\n';
+
+  -- 22. admin_corregir_guia: datos inválidos y pedido no enviado.
+  v_n := 0;
+  begin
+    perform set_config('role', 'authenticated', true);
+    perform public.admin_corregir_guia(v_pagado, 'DHL', '<b>x</b>');
+    perform set_config('role', 'none', true);
+  exception when raise_exception then
+    perform set_config('role', 'none', true);
+    if sqlerrm = 'datos_invalidos' then v_n := v_n + 1; end if;
+  end;
+  perform set_config('role', 'authenticated', true);
+  v_res := public.admin_corregir_guia(v_pendiente, 'DHL', 'ABC123');
+  perform set_config('role', 'none', true);
+  r := r || case when v_n = 1 and v_res = 'no_enviado' then 'OK   ' else 'FALLA' end
+         || ' 22. corregir guía: datos_invalidos y no_enviado (' || v_res || ')' || E'\n';
+
+  -- 23. admin_corregir_guia en un pedido enviado: corregida, con evento.
+  perform set_config('role', 'authenticated', true);
+  v_res := public.admin_corregir_guia(v_pagado, 'DHL Express', 'NUEVA-777');
+  perform set_config('role', 'none', true);
+  r := r || case when v_res = 'corregida'
+                  and (select paqueteria = 'DHL Express' and guia = 'NUEVA-777' and estado = 'enviado'
+                       from public.pedidos where id = v_pagado)
+                  and exists (select 1 from public.pedidos_eventos
+                               where pedido_id = v_pagado and accion = 'guia_corregida' and admin_id = v_admin)
+             then 'OK   ' else 'FALLA' end || ' 23. corregir guía de un enviado: corregida y con evento (' || v_res || ')' || E'\n';
+
+  -- 24. Mismos datos otra vez: sin_cambios (sin evento nuevo).
+  select count(*) into v_n from public.pedidos_eventos where pedido_id = v_pagado and accion = 'guia_corregida';
+  perform set_config('role', 'authenticated', true);
+  v_res := public.admin_corregir_guia(v_pagado, 'DHL Express', 'NUEVA-777');
+  perform set_config('role', 'none', true);
+  r := r || case when v_res = 'sin_cambios'
+                  and (select count(*) from public.pedidos_eventos where pedido_id = v_pagado and accion = 'guia_corregida') = v_n
+             then 'OK   ' else 'FALLA' end || ' 24. corregir con los mismos datos: sin_cambios y sin evento' || E'\n';
+
+  -- 25. Corregir pedido inexistente: no_existe.
+  perform set_config('role', 'authenticated', true);
+  v_res := public.admin_corregir_guia(gen_random_uuid(), 'DHL', 'ABC123');
+  perform set_config('role', 'none', true);
+  r := r || case when v_res = 'no_existe' then 'OK   ' else 'FALLA' end || ' 25. corregir guía: no_existe' || E'\n';
+
+  -- 26. Los eventos no tienen datos personales: ni correo, ni teléfono, ni nombre.
+  r := r || case when not exists (
+                   select 1 from public.pedidos_eventos e join public.pedidos p on p.id = e.pedido_id
+                    where e.pedido_id in (v_pagado, v_revision)
+                      and (position(p.email in e.detalle) > 0 or position(p.telefono in e.detalle) > 0
+                           or position(p.nombre in e.detalle) > 0 or position(p.calle_numero in e.detalle) > 0))
+             then 'OK   ' else 'FALLA' end || ' 26. eventos sin datos personales' || E'\n';
 
   raise exception E'RESULTADO DE LAS PRUEBAS 0008 (todo se deshizo, no quedó ningún cambio):\n%', r;
 end;
