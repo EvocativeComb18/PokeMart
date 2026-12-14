@@ -121,5 +121,30 @@ export async function resolverRevisionCon(deps: DependenciasPedido, formData: Fo
   const r = await deps
     .llamar("admin_resolver_revision", { p_pedido: pedido, p_nota: nota }, RESPUESTAS_REVISION)
     .catch(() => "error");
+  if (r === "resuelto") {
+    // Si el pedido ya estaba enviado y su correo de envío no salió (por la
+    // revisión), se intenta ahora. reclamar_correo_envio decide (solo
+    // enviados, sin revisión, una sola vez); si no aplica, no hace nada.
+    try {
+      deps.programarCorreoEnvio(pedido);
+    } catch {
+      // El correo nunca hace fallar la acción.
+    }
+  }
   return MENSAJES_REVISION[r] ?? ERROR;
+}
+
+// Reenviar el correo de envío (por ejemplo, si Resend falló). No cambia el
+// pedido: solo lo programa; reclamar_correo_envio decide si aplica (pedido
+// enviado, sin revisión y con el correo aún sin enviar).
+export async function reenviarCorreoEnvioCon(deps: DependenciasPedido, formData: FormData): Promise<ResultadoAccion> {
+  if (!(await deps.verificarAdmin().catch(() => null))) return NO_AUTORIZADO;
+  const pedido = idPedido(formData);
+  if (!pedido) return ERROR;
+  try {
+    deps.programarCorreoEnvio(pedido);
+  } catch {
+    return ERROR;
+  }
+  return { ok: true, aviso: "correo_programado" };
 }

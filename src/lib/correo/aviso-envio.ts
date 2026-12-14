@@ -48,8 +48,8 @@ const reales: DependenciasCorreoEnvio = {
 const AVISO_INDEPENDIENTE =
   "PokeMart es una tienda independiente; no está afiliada ni respaldada por The Pokémon Company ni Nintendo.";
 
-export function armarCorreoEnvio(d: Omit<DatosCorreoEnvio, "email">, sitio: string, prueba: boolean) {
-  const enlace = `${sitio}/checkout/resultado?pedido=${d.id}`;
+// Sin enlace a /checkout/resultado: esa página habla del pago, no del envío.
+export function armarCorreoEnvio(d: Omit<DatosCorreoEnvio, "email">, _sitio: string, prueba: boolean) {
   const asunto = `${prueba ? "[PRUEBA] " : ""}PokeMart: tu pedido #${d.numero} va en camino`;
   const texto = [
     `¡Tu pedido #${d.numero} va en camino!`,
@@ -58,7 +58,6 @@ export function armarCorreoEnvio(d: Omit<DatosCorreoEnvio, "email">, sitio: stri
     `Número de guía: ${d.guia}`,
     "",
     "Con el número de guía puedes seguir tu envío en el sitio de la paquetería.",
-    `Tu pedido: ${enlace}`,
     "",
     AVISO_INDEPENDIENTE,
   ].join("\n");
@@ -67,7 +66,6 @@ export function armarCorreoEnvio(d: Omit<DatosCorreoEnvio, "email">, sitio: stri
 <h1 style="font-size:22px">¡Tu pedido #${d.numero} va en camino!</h1>
 <p>Paquetería: <strong>${escapar(d.paqueteria)}</strong><br>Número de guía: <strong>${escapar(d.guia)}</strong></p>
 <p>Con el número de guía puedes seguir tu envío en el sitio de la paquetería.</p>
-<p><a href="${escapar(enlace)}" style="color:#0071e3">Ver mi pedido</a></p>
 <p style="font-size:12px;color:#6e6e73">${escapar(AVISO_INDEPENDIENTE)}</p>
 </body></html>`;
   return { asunto, html, texto };

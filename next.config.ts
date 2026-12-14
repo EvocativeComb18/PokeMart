@@ -28,8 +28,10 @@ const nextConfig: NextConfig = {
     // código. Eso hacía que el log repitiera "confirmar_pago=pagado" sin
     // llamar de verdad a la base. Apagado: cada línea del log es una llamada real.
     serverComponentsHmrCache: false,
-    // Subir fotos desde el panel (máximo 5 MB por foto, más el formulario).
-    serverActions: { bodySizeLimit: "6mb" },
+    // Subir fotos desde el panel (máximo 4 MB por foto, más el formulario).
+    // Vercel corta en 4.5 MB. OJO: este límite aplica a TODAS las Server
+    // Actions (también las públicas); el límite por IP sigue pendiente.
+    serverActions: { bodySizeLimit: "4.5mb" },
   },
   turbopack: {
     rules: {

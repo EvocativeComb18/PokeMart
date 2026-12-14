@@ -41,7 +41,11 @@ export async function listarPedidosAdmin(filtro: FiltroPedidos): Promise<PedidoL
     .select("id, numero, estado, total_centavos, requiere_revision, creado_en, pagado_en")
     .order("creado_en", { ascending: false })
     .limit(LIMITE_PEDIDOS_ADMIN);
-  if (filtro === "por_enviar") q = q.eq("estado", "pagado").eq("requiere_revision", false);
+  // Por enviar: pagado, sin revisión y con el pago AÚN aprobado (un pedido
+  // reembolsado y resuelto no se puede enviar; ver admin_marcar_enviado).
+  if (filtro === "por_enviar") {
+    q = q.eq("estado", "pagado").eq("requiere_revision", false).eq("mp_estado", "approved");
+  }
   if (filtro === "en_revision") q = q.eq("requiere_revision", true);
   if (filtro === "pendientes") q = q.eq("estado", "pendiente_pago");
   if (filtro === "enviados") q = q.eq("estado", "enviado");
@@ -129,9 +133,17 @@ export async function contadoresAdmin(): Promise<Contadores | null> {
   }
   const d = data as Record<string, unknown>;
   const n = (k: string) => (Number.isInteger(d[k]) ? (d[k] as number) : 0);
+  // admin_contadores (0008) cuenta "por enviar" sin mirar mp_estado; aquí se
+  // cuenta igual que el filtro de la lista (pago aún aprobado).
+  const porEnviar = await supabase
+    .from("pedidos")
+    .select("id", { count: "exact", head: true })
+    .eq("estado", "pagado")
+    .eq("requiere_revision", false)
+    .eq("mp_estado", "approved");
   return {
     pendientes_pago: n("pendientes_pago"),
-    por_enviar: n("por_enviar"),
+    por_enviar: porEnviar.error ? n("por_enviar") : (porEnviar.count ?? 0),
     en_revision: n("en_revision"),
     enviados: n("enviados"),
     productos_publicados: n("productos_publicados"),

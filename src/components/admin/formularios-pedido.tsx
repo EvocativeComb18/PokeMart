@@ -8,6 +8,7 @@ import { useActionState } from "react";
 import {
   corregirGuia,
   marcarEnviado,
+  reenviarCorreoEnvio,
   resolverRevision,
   type EstadoAccionPedido,
 } from "@/app/admin/pedidos/acciones";
@@ -93,6 +94,19 @@ export function FormularioResolverRevision({ pedidoId }: { pedidoId: string }) {
       <MensajeError texto={estado.error} />
       <button type="submit" disabled={enviando} className={BOTON}>
         {enviando ? "Guardando…" : "Marcar como resuelto"}
+      </button>
+    </form>
+  );
+}
+
+export function FormularioReenviarCorreo({ pedidoId }: { pedidoId: string }) {
+  const [estado, enviar, enviando] = useActionState<EstadoAccionPedido, FormData>(reenviarCorreoEnvio, {});
+  return (
+    <form action={enviar} className="mt-4 space-y-2">
+      <input type="hidden" name="pedido" value={pedidoId} />
+      <MensajeError texto={estado.error} />
+      <button type="submit" disabled={enviando} className="text-[15px] text-accent hover:underline disabled:opacity-60">
+        {enviando ? "Programando…" : "Reenviar correo de envío al cliente"}
       </button>
     </form>
   );

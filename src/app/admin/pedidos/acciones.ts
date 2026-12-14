@@ -9,6 +9,7 @@ import { redirect } from "next/navigation";
 import {
   corregirGuiaCon,
   marcarEnviadoCon,
+  reenviarCorreoEnvioCon,
   resolverRevisionCon,
   type DependenciasPedido,
 } from "@/lib/admin/acciones-pedido";
@@ -46,6 +47,12 @@ export async function corregirGuia(_a: EstadoAccionPedido, formData: FormData): 
 
 export async function resolverRevision(_a: EstadoAccionPedido, formData: FormData): Promise<EstadoAccionPedido> {
   const r = await resolverRevisionCon(reales, formData);
+  if (!r.ok) return { error: r.error };
+  redirect(destino(formData, r.aviso));
+}
+
+export async function reenviarCorreoEnvio(_a: EstadoAccionPedido, formData: FormData): Promise<EstadoAccionPedido> {
+  const r = await reenviarCorreoEnvioCon(reales, formData);
   if (!r.ok) return { error: r.error };
   redirect(destino(formData, r.aviso));
 }

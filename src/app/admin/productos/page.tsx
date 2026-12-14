@@ -25,7 +25,7 @@ export default async function ProductosAdminPage({ searchParams }: PageProps<"/a
   const admin = await requireAdmin();
   const p = await searchParams;
   const filtro = FILTROS.find((f) => f.valor === p.estado)?.valor ?? "todos";
-  const aviso = typeof p.aviso === "string" ? AVISOS[p.aviso] : undefined;
+  const aviso = typeof p.aviso === "string" && Object.hasOwn(AVISOS, p.aviso) ? AVISOS[p.aviso] : undefined;
 
   let productos: ProductoAdmin[] | null = null;
   try {

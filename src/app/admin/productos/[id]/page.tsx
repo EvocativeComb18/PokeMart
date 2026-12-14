@@ -25,7 +25,7 @@ export default async function EditarProductoPage({ params, searchParams }: PageP
   const admin = await requireAdmin();
   const { id: crudo } = await params;
   const p = await searchParams;
-  const aviso = typeof p.aviso === "string" ? AVISOS[p.aviso] : undefined;
+  const aviso = typeof p.aviso === "string" && Object.hasOwn(AVISOS, p.aviso) ? AVISOS[p.aviso] : undefined;
   const id = crudo.toLowerCase();
   if (!esUuid(id)) notFound();
 

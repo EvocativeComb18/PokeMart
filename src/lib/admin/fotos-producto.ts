@@ -20,7 +20,9 @@ import type { ResultadoEscritura } from "./guardar-producto";
 import type { Admin } from "./guard";
 import { LIMITES_PRODUCTO } from "./validar-producto";
 
-export const MAX_BYTES_FOTO = 5 * 1024 * 1024;
+// 4 MB: Vercel corta las peticiones a sus funciones en 4.5 MB (el bucket
+// acepta hasta 5 MB, pero la foto nunca llegaría completa al servidor).
+export const MAX_BYTES_FOTO = 4 * 1024 * 1024;
 
 export type TipoImagen = "jpg" | "png" | "webp" | "avif";
 
@@ -74,7 +76,7 @@ const MENSAJES = {
   no_autorizado: "No autorizado.",
   datos: "No pudimos leer la solicitud. Recarga la página.",
   sin_archivo: "Elige una foto.",
-  grande: "La foto pesa más de 5 MB.",
+  grande: "La foto pesa más de 4 MB.",
   tipo: "El archivo no es una imagen JPG, PNG, WebP o AVIF.",
   limite: `Máximo ${LIMITES_PRODUCTO.fotos} fotos por producto.`,
   no_existe: "Ese producto ya no existe.",
@@ -128,8 +130,12 @@ export async function subirFotoCon(deps: DependenciasFotos, formData: FormData):
     .actualizarFotos(ids.id, [...producto.fotos, url], ids.actualizadoEn)
     .catch((): ResultadoEscritura => ({ ok: false, motivo: "error" }));
   if (!guardado.ok) {
-    // No quedó en el producto: se borra el archivo recién subido.
-    await deps.borrarArchivo(nombre).catch(() => {});
+    // Se borra el archivo recién subido SOLO si de verdad no quedó en el
+    // producto (si la base guardó pero la respuesta se perdió, no se borra).
+    const ahora = await deps.obtenerProducto(ids.id).catch(() => undefined);
+    if (ahora !== undefined && !(ahora?.fotos ?? []).includes(url)) {
+      await deps.borrarArchivo(nombre).catch(() => {});
+    }
     return {
       ok: false,
       error:

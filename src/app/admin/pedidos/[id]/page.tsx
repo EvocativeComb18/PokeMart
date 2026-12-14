@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import {
   FormularioCorregirGuia,
   FormularioMarcarEnviado,
+  FormularioReenviarCorreo,
   FormularioResolverRevision,
 } from "@/components/admin/formularios-pedido";
 import { MenuAdmin } from "@/components/admin/menu-admin";
@@ -22,6 +23,7 @@ const AVISOS: Record<string, string> = {
   enviado: "Pedido marcado como enviado. El correo al cliente se manda en segundo plano.",
   guia_corregida: "Guía corregida.",
   revision_resuelta: "Revisión marcada como resuelta.",
+  correo_programado: "Correo de envío programado. Recarga en un momento para ver si salió.",
 };
 
 export default async function PedidoAdminPage({ params, searchParams }: PageProps<"/admin/pedidos/[id]">) {
@@ -32,7 +34,7 @@ export default async function PedidoAdminPage({ params, searchParams }: PageProp
   if (!esUuid(id)) notFound();
   const pedido = await obtenerPedidoAdmin(id);
   if (!pedido) notFound();
-  const aviso = typeof p.aviso === "string" ? AVISOS[p.aviso] : undefined;
+  const aviso = typeof p.aviso === "string" && Object.hasOwn(AVISOS, p.aviso) ? AVISOS[p.aviso] : undefined;
 
   const puedeEnviar = pedido.estado === "pagado" && !pedido.requiere_revision && pedido.mp_estado === "approved";
 
@@ -115,6 +117,9 @@ export default async function PedidoAdminPage({ params, searchParams }: PageProp
                 <Fila t="Guía" v={pedido.guia ?? "—"} />
               </dl>
               <FormularioCorregirGuia pedidoId={pedido.id} paqueteria={pedido.paqueteria ?? ""} guia={pedido.guia ?? ""} />
+              {!pedido.correo_envio_enviado_en && !pedido.requiere_revision && (
+                <FormularioReenviarCorreo pedidoId={pedido.id} />
+              )}
             </>
           ) : puedeEnviar ? (
             <FormularioMarcarEnviado pedidoId={pedido.id} numero={pedido.numero} />

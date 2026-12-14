@@ -56,11 +56,17 @@ final, en el orden que pidió Fernando.
 - **Publicar algo incompleto:** las validaciones exigen los mismos datos que la base.
 - **Sesión robada del admin:** activar la protección de contraseñas filtradas en Supabase y considerar MFA. Esto le toca a Fernando.
 
-## ETAPA B — escrita, NO implementada (migración 0008 sin aplicar)
+## ETAPA B — HECHA (2026-12-14)
 
-Archivos: `supabase/migrations/0008_admin_pedidos_fotos.sql` y
-`supabase/pruebas/0008_prueba.sql` (16 pruebas con rollback). Ninguno de los
-dos se ha ejecutado todavía.
+La 0008 está **aplicada en desarrollo** (SQL idéntico al archivo; su
+encabezado todavía dice "NO APLICADA" y no se cambió, para que el archivo siga
+siendo idéntico a lo aplicado). Pruebas: `supabase/pruebas/0008_prueba.sql`
+(26/26 OK) y `pruebas/admin/prueba-etapa-b.ts` (52 locales). Diferencias con
+lo planeado: fotos de hasta **4 MB** (Vercel corta las peticiones en 4.5 MB;
+el bucket acepta 5), las fotos se suben y quitan aparte (el formulario
+principal ya no las edita), "Por enviar" exige pago aprobado, botón para
+reenviar el correo de envío, `admin_corregir_guia` y el correo de envío sin
+enlace a la página de pago.
 
 ### B1. Fotos en Supabase Storage
 - Bucket `productos`: público para leer por URL, 5 MB máximo, solo JPG, PNG, WebP o AVIF (sin SVG).
@@ -104,7 +110,8 @@ dos se ha ejecutado todavía.
 - **Marcar enviado por error:** confirmación y evento. Deshacerlo no está previsto; se haría con SQL revisado.
 - **Concurrencia con un reembolso:** la función bloquea el pedido (`for update`), igual que `confirmar_pago`. No toca productos, así que no cambia el orden de bloqueo de la 0006.
 - **Subir archivos:** sin SVG, 5 MB como máximo, tipo revisado en el bucket y en el servidor.
-- **Revisión que "regresa":** si Javi resuelve un pedido con pago revertido y Mercado Pago repite el aviso `refunded`, `confirmar_pago` (0004) lo vuelve a poner en revisión, porque ve `requiere_revision = false`. Con otros motivos no pasa: ahí se compara el texto del motivo. Decidir en la etapa B si se acepta (es un aviso de más, no un daño) o si se ajusta `confirmar_pago` para no volver a marcar cuando `revision_resuelta_en` es posterior al reverso.
+- **Revisión que "regresa":** RESUELTO en la 0008 (el mismo aviso de reverso repetido ya no reabre la revisión; uno distinto sí).
+- **Pendientes conocidos:** `admin_contadores` (SQL) cuenta "por enviar" sin mirar `mp_estado` (el panel lo corrige contando aparte; arreglarlo en una 0009); `bodySizeLimit` de 4.5 MB aplica a todas las Server Actions, también las públicas (se resuelve con el límite por IP o subiendo fotos con URL firmada); un archivo "políglota" con encabezado de imagen válido se acepta (solo lo puede subir un admin y se sirve como imagen desde el dominio de Supabase; opción futura: volver a codificar la imagen).
 - **Datos personales en pantalla:** solo admin; nada a los registros.
 
 ## Después (antes de lanzar)

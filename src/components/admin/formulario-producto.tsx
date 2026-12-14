@@ -33,7 +33,9 @@ export function FormularioProducto({
   const valores = estado.valores ?? iniciales;
   const errores = estado.errores ?? {};
   // key: el formulario se vuelve a montar con lo que respondió el servidor.
-  return <Campos key={estado.intento} {...{ id, actualizadoEn, valores, errores, enviar, enviando, publicadoAntes, error: estado.error }} />;
+  // También se vuelve a montar si cambia updated_at (por ejemplo, tras subir
+  // una foto): así muestra los valores actuales de la base.
+  return <Campos key={`${estado.intento}-${actualizadoEn ?? ""}`} {...{ id, actualizadoEn, valores, errores, enviar, enviando, publicadoAntes, error: estado.error }} />;
 }
 
 function Campos({

@@ -4,7 +4,7 @@
 // (escapado, sin datos personales, reclamo) y reglas de URLs de fotos.
 // Uso: node pruebas/correr.cjs pruebas/admin/prueba-etapa-b.ts
 
-import { corregirGuiaCon, marcarEnviadoCon, resolverRevisionCon, type DependenciasPedido } from "@/lib/admin/acciones-pedido";
+import { corregirGuiaCon, marcarEnviadoCon, reenviarCorreoEnvioCon, resolverRevisionCon, type DependenciasPedido } from "@/lib/admin/acciones-pedido";
 import { detectarTipoImagen, quitarFotoCon, subirFotoCon, type DependenciasFotos } from "@/lib/admin/fotos-producto";
 import { armarCorreoEnvio, enviarCorreoEnvio, type DependenciasCorreoEnvio } from "@/lib/correo/aviso-envio";
 import { esFotoValida, nombreFotoStorage } from "@/lib/fotos";
@@ -39,15 +39,18 @@ function fd(campos: Record<string, string | File>): FormData {
   return f;
 }
 
-function depsFotos(o: { admin?: typeof ADMIN | null; fotos?: string[]; updated?: string; actualizar?: "ok" | "cambio" } = {}) {
+function depsFotos(o: { admin?: typeof ADMIN | null; fotos?: string[]; updated?: string; actualizar?: "ok" | "cambio" | "no_autorizado" | "lanza_pero_guardo" } = {}) {
+  let guardadas: string[] | null = null;
   const log: string[] = [];
   const d: DependenciasFotos = {
     verificarAdmin: async () => (o.admin === undefined ? ADMIN : o.admin),
-    obtenerProducto: async () => { log.push("leer"); return { fotos: o.fotos ?? [], updated_at: o.updated ?? FECHA }; },
+    obtenerProducto: async () => { log.push("leer"); return { fotos: guardadas ?? o.fotos ?? [], updated_at: o.updated ?? FECHA }; },
     subirArchivo: async (n, _b, ct) => { log.push(`subir:${n}:${ct}`); return true; },
     borrarArchivo: async (n) => { log.push(`borrar:${n}`); },
     actualizarFotos: async (_id, fotos) => {
       log.push(`actualizar:${fotos.length}`);
+      if (o.actualizar === "lanza_pero_guardo") { guardadas = fotos; throw new Error("red"); }
+      if (o.actualizar === "no_autorizado") return { ok: false, motivo: "no_autorizado" };
       return o.actualizar === "cambio" ? { ok: false, motivo: "cambio_concurrente" } : { ok: true, id: PID };
     },
     nuevoNombre: () => UUID,
@@ -85,9 +88,9 @@ async function main() {
   r = await subirFotoCon(x.d, fd({ id: PID, actualizado_en: FECHA, foto: archivo(PNG, "image/jpeg") }));
   ok(!r.ok && !x.log.some((l) => l.startsWith("subir")), "PNG declarado como JPEG: rechazado (deben coincidir)");
   x = depsFotos();
-  const grande = new Uint8Array(5 * 1024 * 1024 + 1); grande.set(JPG);
+  const grande = new Uint8Array(4 * 1024 * 1024 + 1); grande.set(JPG);
   r = await subirFotoCon(x.d, fd({ id: PID, actualizado_en: FECHA, foto: archivo(grande, "image/jpeg") }));
-  ok(!r.ok && /5 MB/.test(r.error) && !x.log.some((l) => l.startsWith("subir")), "más de 5 MB: rechazado");
+  ok(!r.ok && /4 MB/.test(r.error) && !x.log.some((l) => l.startsWith("subir")), "más de 4 MB (límite de Vercel): rechazado");
   x = depsFotos();
   r = await subirFotoCon(x.d, fd({ id: PID, actualizado_en: FECHA, foto: archivo(JPG, "image/jpeg", "<script>.jpg") }));
   ok(r.ok && x.log.includes(`subir:${UUID}.jpg:image/jpeg`) && x.log.includes("actualizar:1"), "JPG válido: se sube como <uuid>.jpg (nunca el nombre del usuario)");
@@ -100,6 +103,12 @@ async function main() {
   x = depsFotos({ actualizar: "cambio" });
   r = await subirFotoCon(x.d, fd({ id: PID, actualizado_en: FECHA, foto: archivo(WEBP, "image/webp") }));
   ok(!r.ok && x.log.includes(`borrar:${UUID}.webp`), "si no se pudo guardar en el producto, se borra el archivo subido");
+  x = depsFotos({ actualizar: "no_autorizado" });
+  r = await subirFotoCon(x.d, fd({ id: PID, actualizado_en: FECHA, foto: archivo(JPG, "image/jpeg") }));
+  ok(!r.ok && r.error === "No autorizado." && x.log.includes(`borrar:${UUID}.jpg`), "la base no deja guardar (RLS): No autorizado y se borra el archivo");
+  x = depsFotos({ actualizar: "lanza_pero_guardo" });
+  r = await subirFotoCon(x.d, fd({ id: PID, actualizado_en: FECHA, foto: archivo(JPG, "image/jpeg") }));
+  ok(!r.ok && !x.log.some((l) => l.startsWith("borrar")), "se perdió la respuesta pero la base SÍ guardó: el archivo NO se borra");
   x = depsFotos();
   r = await subirFotoCon(x.d, fd({ id: "no-uuid", actualizado_en: FECHA, foto: archivo(JPG, "image/jpeg") }));
   ok(!r.ok && x.log.length === 0, "id inválido: no hace nada");
@@ -165,6 +174,21 @@ async function main() {
   }
   {
     const y = depsPedido(ADMIN, "resuelto");
+    const res = await resolverRevisionCon(y.d, fd({ pedido: PID, nota: "Reembolsado en MP" }));
+    ok(res.ok && y.log.at(-1) === `correo:${PID}`, "resolver revisión: programa el correo de envío (la base decide si aplica)");
+  }
+  {
+    const y = depsPedido(null);
+    const res = await reenviarCorreoEnvioCon(y.d, fd({ pedido: PID }));
+    ok(!res.ok && res.error === "No autorizado." && y.log.length === 0, "reenviar correo sin admin: No autorizado y no programa nada");
+  }
+  {
+    const y = depsPedido(ADMIN);
+    const res = await reenviarCorreoEnvioCon(y.d, fd({ pedido: "x" }));
+    ok(!res.ok && y.log.length === 0, "reenviar correo con id inválido: no programa nada");
+  }
+  {
+    const y = depsPedido(ADMIN, "resuelto");
     const res = await resolverRevisionCon(y.d, fd({ pedido: PID, nota: "no" }));
     ok(!res.ok && y.log.length === 0, "resolver con nota de 2 caracteres: no llama a la base");
   }
@@ -173,6 +197,24 @@ async function main() {
   const c = armarCorreoEnvio({ id: PID, numero: 12, paqueteria: "DHL <b>&</b>", guia: '"><img src=x>' }, "https://tienda.example", false);
   ok(c.html.includes("DHL &lt;b&gt;&amp;&lt;/b&gt;") && c.html.includes("&quot;&gt;&lt;img src=x&gt;") && !c.html.includes("<img"), "correo de envío: paquetería y guía escapadas");
   ok(!/@|tel[eé]fono|calle|colonia/i.test(c.html + c.texto), "correo de envío: sin correo, teléfono ni dirección");
+  ok(!/checkout\/resultado|<a /.test(c.html + c.texto), "correo de envío: sin enlace a la página de pago");
+  {
+    const l2: string[] = [];
+    const df: DependenciasCorreoEnvio = {
+      configurado: () => true,
+      reclamar: async () => true,
+      marcar: async () => { l2.push("marcar"); return true; },
+      liberar: async () => { l2.push("liberar"); return true; },
+      datos: async () => ({ id: PID, email: "c@example.com", numero: 12, paqueteria: "DHL", guia: "ABC123" }),
+      enviar: async () => "error",
+      destinatario: (e) => ({ para: e, redirigido: false }),
+      sitio: () => "https://tienda.example",
+    };
+    const ce = console.error; console.error = () => {};
+    const rf = await enviarCorreoEnvio(PID, df);
+    console.error = ce;
+    ok(rf === "error" && l2.join(",") === "liberar", "correo de envío fallido: se libera (se puede reintentar), no se marca");
+  }
   const log: string[] = [];
   const de: DependenciasCorreoEnvio = {
     configurado: () => true,

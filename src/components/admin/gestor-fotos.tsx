@@ -4,7 +4,7 @@
 // Todo lo decide el servidor (fotos-acciones.ts): tipo real por los primeros
 // bytes, 5 MB, nombre uuid, admin. Aquí solo se elige el archivo.
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import { quitarFoto, subirFoto, type EstadoFotos } from "@/app/admin/productos/fotos-acciones";
 import { ProductoImagen } from "@/components/producto-imagen";
 import type { Tipo } from "@/types/producto";
@@ -27,13 +27,15 @@ export function GestorFotos({
   maximo: number;
 }) {
   const [estadoSubir, subir, subiendo] = useActionState<EstadoFotos, FormData>(subirFoto, {});
+  // Aviso inmediato si la foto pesa más de 4 MB (el servidor lo vuelve a revisar).
+  const [muyGrande, setMuyGrande] = useState(false);
   return (
     <section aria-labelledby="titulo-fotos" className="mt-12 max-w-[640px]">
       <h2 id="titulo-fotos" className="text-[24px] font-semibold">
         Fotos ({fotos.length}/{maximo})
       </h2>
       <p className="mt-1 text-[15px] text-muted">
-        JPG, PNG, WebP o AVIF de hasta 5 MB. La primera foto es la principal del catálogo.
+        JPG, PNG, WebP o AVIF de hasta 4 MB. La primera foto es la principal del catálogo.
       </p>
 
       {fotos.length > 0 && (
@@ -61,7 +63,13 @@ export function GestorFotos({
             required
             accept="image/jpeg,image/png,image/webp,image/avif"
             className="block text-[15px]"
+            onChange={(e) => setMuyGrande((e.target.files?.[0]?.size ?? 0) > 4 * 1024 * 1024)}
           />
+          {muyGrande && (
+            <p role="alert" className="text-[13px] text-[#ff6961]">
+              La foto pesa más de 4 MB. Reduce su tamaño antes de subirla.
+            </p>
+          )}
           {estadoSubir.error && (
             <p role="alert" className="text-[13px] text-[#ff6961]">
               {estadoSubir.error}
@@ -69,7 +77,7 @@ export function GestorFotos({
           )}
           <button
             type="submit"
-            disabled={subiendo}
+            disabled={subiendo || muyGrande}
             className="rounded-full bg-accent px-5 py-2.5 text-[15px] font-medium text-white hover:bg-accent-press disabled:opacity-60"
           >
             {subiendo ? "Subiendo…" : "Subir foto"}
