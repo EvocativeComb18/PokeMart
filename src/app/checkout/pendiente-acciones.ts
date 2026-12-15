@@ -4,9 +4,10 @@
 //
 // ⚠️ Cualquiera puede llamarlas con un POST armado a mano. Por eso:
 // - Solo reciben el uuid del pedido (imposible de adivinar).
-// - "Completar pago" solo redirige al enlace de pago GUARDADO en la base,
-//   revisado otra vez con la regla de Mercado Pago, y solo si el pedido
-//   sigue pendiente y no ha vencido.
+// - "Completar pago" consulta ANTES la orden en Mercado Pago (guarda su
+//   estado) y solo redirige al enlace de pago GUARDADO en la base, revisado
+//   otra vez con la regla de Mercado Pago, si la orden sigue pagable, el
+//   pedido sigue pendiente y no ha vencido.
 // - "Cancelar pedido" además exige que el uuid sea el de la cookie de este
 //   navegador (la pone el checkout).
 // - Respuestas sin datos personales; registros solo con ids y códigos.
@@ -15,7 +16,7 @@ import { redirect } from "next/navigation";
 import { esUuid } from "@/lib/carrito/reglas";
 import { cancelarPedidoCliente, type ResultadoCancelar } from "@/lib/pedidos/cancelar";
 import { borrarCookiePedido, leerCookiePedido } from "@/lib/pedidos/cookie";
-import { obtenerPedidoPendiente } from "@/lib/pedidos/pedidos";
+import { obtenerPendienteVerificado } from "@/lib/pedidos/verificar-pendiente";
 import { registrarError, registrarInfo } from "@/lib/registro";
 
 export type EstadoCompletar = { error?: string };
@@ -30,8 +31,12 @@ export async function completarPago(
 
   let destino: string;
   try {
-    const pendiente = await obtenerPedidoPendiente(pedidoId, Date.now());
-    // Solo si la orden de Mercado Pago sigue pagable (mp_estado guardado).
+    // Antes de mandar a pagar, se CONSULTA la orden en Mercado Pago (guarda
+    // su estado). Si no responde, no se manda a pagar.
+    const { verificado, pendiente } = await obtenerPendienteVerificado(pedidoId, { forzar: true });
+    if (!verificado) {
+      return { error: "No pudimos revisar el estado de tu pago. Intenta de nuevo en un momento; si ya pagaste, no vuelvas a pagar." };
+    }
     if (!pendiente || pendiente.situacion !== "pagable") {
       return {
         error:

@@ -16,6 +16,7 @@ import "server-only";
 import { esUuid } from "@/lib/carrito/reglas";
 import { after } from "next/server";
 import { enviarCorreoPago } from "@/lib/correo/confirmacion-pago";
+import { enviarCorreoProceso } from "@/lib/correo/pago-en-proceso";
 import {
   confirmarPago,
   liberarPedidosVencidos,
@@ -42,6 +43,8 @@ export type DependenciasOrden = {
   totalPedido: (pedidoId: string) => Promise<number | null>;
   // Programa el correo de confirmación de pago (no lanza errores).
   programarCorreoPago: (pedidoId: string) => Promise<void>;
+  // Programa el correo "tu pago está en proceso" (no lanza errores).
+  programarCorreoProceso: (pedidoId: string) => Promise<void>;
 };
 
 const reales: DependenciasOrden = {
@@ -50,7 +53,17 @@ const reales: DependenciasOrden = {
   liberarPedidosVencidos,
   totalPedido: async (id) => (await obtenerPedidoPublico(id))?.totalCentavos ?? null,
   programarCorreoPago,
+  programarCorreoProceso,
 };
+
+// "Pago en proceso": una sola vez por pedido (reclamar_correo_proceso decide).
+async function programarCorreoProceso(pedidoId: string): Promise<void> {
+  try {
+    after(() => enviarCorreoProceso(pedidoId));
+  } catch {
+    await enviarCorreoProceso(pedidoId);
+  }
+}
 
 // El correo se manda DESPUÉS de responder (webhook, página o Server Action),
 // con after(): en Vercel la función sigue viva hasta que termina. Si after()
@@ -111,6 +124,10 @@ export function estadoParaBase(orden: Pick<OrdenMp, "status" | "statusDetail">):
   if (status === "refunded" || statusDetail === "refunded") return "refunded";
   if (statusDetail === "partially_refunded") return "partially_refunded";
   if (status === "charged_back") return "charged_back";
+  // Pago en proceso aunque la orden diga otro status (por ejemplo
+  // action_required + in_process): se guarda "in_process" para que el aviso y
+  // el correo de "pago en proceso" lo reconozcan.
+  if (statusDetail === "in_process") return "in_process";
   // created, action_required, processing, failed, canceled, expired...: no aprobado.
   return status;
 }
@@ -158,6 +175,10 @@ export async function procesarOrden(
   registrarInfo("pagos", { pedido: referencia, orden: ordenId, confirmar_pago: resultado });
   if (!RECONOCIDOS.has(resultado)) {
     await diagnosticar(orden, { confirmarPago: resultado }, referencia, deps);
+    // Pago en proceso (confirmar_pago ya guardó mp_estado): correo una vez.
+    if (resultado === "no_aprobado" && (orden.status === "processing" || orden.statusDetail === "in_process")) {
+      await deps.programarCorreoProceso(referencia).catch(() => {});
+    }
   } else {
     // Pagado: correo de confirmación si aún no se envió (reclamo atómico),
     // después de responder.

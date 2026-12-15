@@ -55,7 +55,9 @@ export function casoResultado(
   if (pedido.estado === "cancelado") return "inactivo";
   // En proceso: lo que dijo Mercado Pago ahora, o el último estado guardado.
   const estadoMp = orden?.status ?? pedido.mpEstado ?? null;
-  if (pedido.estado === "pendiente_pago" && estadoMp !== null && ORDEN_EN_PROCESO.has(estadoMp)) {
+  const enProceso =
+    (estadoMp !== null && ORDEN_EN_PROCESO.has(estadoMp)) || orden?.statusDetail === "in_process";
+  if (pedido.estado === "pendiente_pago" && enProceso) {
     return "en_proceso";
   }
   return "confirmando";

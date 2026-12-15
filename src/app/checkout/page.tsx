@@ -4,6 +4,7 @@ import { AvisoPedidoPendiente } from "@/components/checkout/aviso-pedido-pendien
 import Link from "next/link";
 import { FormularioCheckout } from "@/components/checkout/formulario-checkout";
 import { CONTENEDOR } from "@/components/contenedor";
+import { correoConfigurado } from "@/lib/correo/resend";
 
 export const metadata: Metadata = {
   title: "Pagar | PokeMart",
@@ -28,7 +29,7 @@ export default function CheckoutPage({ searchParams }: PageProps<"/checkout">) {
       <Suspense fallback={null}>
         <AvisoPedidoPendiente />
       </Suspense>
-      <FormularioCheckout />
+      <FormularioCheckout conCorreo={correoConfigurado()} />
     </div>
   );
 }

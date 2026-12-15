@@ -22,6 +22,11 @@
 --    Errores: 'no_autorizado' (42501) y 'datos_invalidos' (P0001).
 -- 2. admin_contadores: "por_enviar" ahora exige además mp_estado = 'approved'
 --    (un pedido reembolsado y resuelto ya no cuenta como "por enviar").
+-- 3. Correo "tu pago está en proceso": se manda UNA sola vez por pedido
+--    cuando Mercado Pago dice que el pago se está procesando (processing /
+--    in_process). Mismo mecanismo que los otros correos: reclamar (atómico)
+--    -> enviar -> marcar o liberar. Solo service_role. Solo para pedidos sin
+--    un cobro confirmado (sin mp_pago_id), pendientes o ya liberados.
 --
 -- Después de un reembolso, si Mercado Pago manda el aviso 'refunded' del
 -- mismo cobro, confirmar_pago pone el pedido cancelado en revisión
@@ -130,7 +135,80 @@ end;
 $$;
 
 -- ════════════════════════════════════════════════════════════════════════
--- 4. Permisos: solo usuarios con sesión (la función revisa is_admin()).
+-- 4. Correo "tu pago está en proceso" (solo service_role)
+-- ════════════════════════════════════════════════════════════════════════
+alter table public.pedidos
+  add column correo_proceso_reclamado_en timestamptz,
+  add column correo_proceso_enviado_en timestamptz;
+
+comment on column public.pedidos.correo_proceso_enviado_en is
+  'Cuándo se envió el correo "tu pago está en proceso" (una sola vez por pedido).';
+
+create function public.reclamar_correo_proceso(p_pedido uuid)
+returns boolean
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  update public.pedidos
+     set correo_proceso_reclamado_en = now()
+   where id = p_pedido
+     and estado in ('pendiente_pago', 'cancelado')
+     and mp_pago_id is null
+     and mp_estado in ('processing', 'in_process')
+     and correo_proceso_enviado_en is null
+     and (correo_proceso_reclamado_en is null
+          or correo_proceso_reclamado_en < now() - interval '10 minutes');
+  return found;
+end;
+$$;
+
+create function public.marcar_correo_proceso_enviado(p_pedido uuid)
+returns boolean
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  update public.pedidos
+     set correo_proceso_enviado_en = now(), correo_proceso_reclamado_en = null
+   where id = p_pedido
+     and correo_proceso_enviado_en is null
+     and correo_proceso_reclamado_en is not null;
+  return found;
+end;
+$$;
+
+create function public.liberar_correo_proceso(p_pedido uuid)
+returns boolean
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  update public.pedidos
+     set correo_proceso_reclamado_en = null
+   where id = p_pedido
+     and correo_proceso_enviado_en is null
+     and correo_proceso_reclamado_en is not null;
+  return found;
+end;
+$$;
+
+revoke execute on function
+  public.reclamar_correo_proceso(uuid),
+  public.marcar_correo_proceso_enviado(uuid),
+  public.liberar_correo_proceso(uuid)
+  from public, anon, authenticated;
+grant execute on function
+  public.reclamar_correo_proceso(uuid),
+  public.marcar_correo_proceso_enviado(uuid),
+  public.liberar_correo_proceso(uuid)
+  to service_role;
+
+-- ════════════════════════════════════════════════════════════════════════
+-- 5. Permisos: solo usuarios con sesión (la función revisa is_admin()).
 -- ════════════════════════════════════════════════════════════════════════
 revoke execute on function
   public.admin_cancelar_pedido_pagado(uuid, text),

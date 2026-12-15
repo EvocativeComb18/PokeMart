@@ -9,7 +9,7 @@
 -- ACTIVOS (el script les suma piezas que se deshacen al final).
 --
 -- Resultado esperado: un "ERROR" que empieza con
--- "RESULTADO DE LAS PRUEBAS 0009" y donde las 12 líneas dicen OK.
+-- "RESULTADO DE LAS PRUEBAS 0009" y donde las 15 líneas dicen OK.
 
 begin;
 
@@ -203,6 +203,40 @@ begin
                        from public.pedidos where id = v_reemb)
              then 'OK   ' else 'FALLA' end
          || ' 12. contador por_enviar exige mp_estado approved (' || (v_j ->> 'por_enviar') || ')' || E'\n';
+
+  -- 13. Correo "pago en proceso": solo con processing, una sola vez.
+  declare
+    v_proc uuid;
+    v_ok1 boolean; v_ok2 boolean; v_ok3 boolean;
+  begin
+    v_proc := public.crear_pedido(jsonb_build_array(jsonb_build_object('id', v_pika, 'cantidad', 1)),
+      v_c1 || jsonb_build_object('email', 'p9.cinco@example.com', 'telefono', '5500000095'), 15000, 30);
+    perform public.registrar_orden(v_proc, 'ORD09P', 'https://www.mercadopago.com.mx/checkout/v1/redirect?pref_id=p9');
+    v_ok1 := public.reclamar_correo_proceso(v_proc);                 -- sin mp_estado: no
+    perform public.confirmar_pago(v_proc, 'ORD09P', 'processing',
+      (select total_centavos from public.pedidos where id = v_proc), 'MXN');
+    v_ok2 := public.reclamar_correo_proceso(v_proc);                 -- processing: sí
+    v_ok3 := public.reclamar_correo_proceso(v_proc);                 -- otra vez: no
+    perform public.marcar_correo_proceso_enviado(v_proc);
+    r := r || case when not v_ok1 and v_ok2 and not v_ok3
+                    and (select mp_estado = 'processing' and correo_proceso_enviado_en is not null
+                         from public.pedidos where id = v_proc)
+                    and not public.reclamar_correo_proceso(v_proc)
+               then 'OK   ' else 'FALLA' end
+           || ' 13. correo en proceso: solo con processing guardado, una sola vez' || E'\n';
+  end;
+
+  -- 14. Un pago aprobado normal NO genera el correo en proceso.
+  r := r || case when not public.reclamar_correo_proceso(v_enviado)
+                  and not public.reclamar_correo_proceso(v_pagado)
+             then 'OK   ' else 'FALLA' end || ' 14. pago aprobado: no se reclama el correo en proceso' || E'\n';
+
+  -- 15. Solo service_role: anon y authenticated no.
+  v_n := 0;
+  if not has_function_privilege('anon', 'public.reclamar_correo_proceso(uuid)', 'execute') then v_n := v_n + 1; end if;
+  if not has_function_privilege('authenticated', 'public.reclamar_correo_proceso(uuid)', 'execute') then v_n := v_n + 1; end if;
+  if has_function_privilege('service_role', 'public.reclamar_correo_proceso(uuid)', 'execute') then v_n := v_n + 1; end if;
+  r := r || case when v_n = 3 then 'OK   ' else 'FALLA' end || ' 15. correo en proceso: solo service_role (' || v_n || '/3)' || E'\n';
 
   raise exception E'RESULTADO DE LAS PRUEBAS 0009 (todo se deshizo, no quedó ningún cambio):\n%', r;
 end;

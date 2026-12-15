@@ -23,7 +23,8 @@ const INICIAL: EstadoCheckout = { intento: 0 };
 // Formulario de checkout. El resumen de precios viene del servidor
 // (cotizarCarrito) y es solo informativo: al enviar, el servidor vuelve a
 // calcular todo con los precios reales y crea el pedido.
-export function FormularioCheckout() {
+// conCorreo: el servidor dice si hay correo configurado (si no, no se promete).
+export function FormularioCheckout({ conCorreo }: { conCorreo: boolean }) {
   const montado = useMontado();
   const carrito = useCarrito();
   const [estado, enviar, enviando] = useActionState(crearPedidoYPagar, INICIAL);
@@ -116,7 +117,11 @@ export function FormularioCheckout() {
               maxLength={LARGOS.nombre[1]} valor={valores.nombre} error={errores.nombre} />
             <CampoTexto campo="email" etiqueta="Correo electrónico" tipo="email" autoComplete="email"
               maxLength={LARGOS.email[1]} valor={valores.email} error={errores.email}
-              ayuda="Lo usamos para tu pedido y para el pago con Mercado Pago." />
+              ayuda={
+              conCorreo
+                ? "Te enviaremos por correo la confirmación del pago y el aviso de envío. Compartimos este correo con Mercado Pago para procesar tu pago."
+                : "Lo usamos para tu pedido y para el pago con Mercado Pago."
+            } />
             <CampoTexto campo="telefono" etiqueta="Teléfono (10 dígitos)" tipo="tel"
               autoComplete="tel-national" inputMode="tel" maxLength={20}
               valor={valores.telefono} error={errores.telefono} />

@@ -10,6 +10,7 @@
 import { casoResultado } from "@/lib/mercadopago/caso-resultado";
 import { cancelarPedidoCliente } from "@/lib/pedidos/cancelar";
 import { comoPendiente } from "@/lib/pedidos/pedidos";
+import { estadoParaBase } from "@/lib/mercadopago/procesar-orden";
 
 let fallas = 0;
 const ok = (c: boolean, n: string) => {
@@ -54,11 +55,18 @@ async function main() {
   ok(casoResultado(ped("in_process"), null) === "en_proceso", "resultado sin consultar a MP, mp_estado guardado in_process → en_proceso");
   ok(casoResultado(ped(null), proc("failed")) === "sin_cargo", "resultado: orden failed → sin_cargo (No se hizo ningún cargo)");
   ok(casoResultado(ped(null), proc("action_required")) === "confirmando", "resultado: action_required → confirmando");
+  ok(casoResultado(ped(null), { estado: "no_aprobado", pedidoId: "x", orden: { status: "action_required", statusDetail: "in_process" } }) === "en_proceso",
+    "resultado: action_required + in_process → en_proceso");
   ok(casoResultado({ estado: "pagado", requiereRevision: false, mpEstado: "approved" }, proc("processed")) === "pagado", "resultado: pagado sigue igual");
   ok(casoResultado({ estado: "cancelado", requiereRevision: false, mpEstado: "approved", pagoConfirmado: true }, proc("processed")) === "cancelado_por_tienda",
     "resultado: pagado y luego cancelado por la tienda → cancelado_por_tienda (no \"lo estamos revisando\")");
   ok(casoResultado({ estado: "cancelado", requiereRevision: true, mpEstado: "approved", pagoConfirmado: false }, proc("processed")) === "revision",
     "resultado: pagado sin stock (cancelado sin cobro confirmado) sigue en revisión");
+
+  ok(estadoParaBase({ status: "action_required", statusDetail: "in_process" }) === "in_process"
+     && estadoParaBase({ status: "processing", statusDetail: "x" }) === "processing"
+     && estadoParaBase({ status: "processed", statusDetail: "accredited" }) === "approved",
+     "estado guardado: in_process / processing / approved según la orden");
 
   // Cancelar con la orden ya cerrada en Mercado Pago (409 + failed): éxito.
   let locales = 0;

@@ -356,7 +356,10 @@ async function rpcCorreo(
     | "liberar_correo_pago"
     | "reclamar_correo_envio"
     | "marcar_correo_envio_enviado"
-    | "liberar_correo_envio",
+    | "liberar_correo_envio"
+    | "reclamar_correo_proceso"
+    | "marcar_correo_proceso_enviado"
+    | "liberar_correo_proceso",
   pedidoId: string,
 ): Promise<boolean> {
   try {
@@ -428,4 +431,27 @@ export async function obtenerDatosCorreoEnvio(pedidoId: string): Promise<DatosCo
   }
   if (!data || data.estado !== "enviado" || !data.paqueteria || !data.guia) return null;
   return { id: data.id, email: data.email, numero: data.numero, paqueteria: data.paqueteria, guia: data.guia };
+}
+
+// ── Correo "tu pago está en proceso" (0009) ─────────────────────────────
+// Una sola vez por pedido, cuando Mercado Pago dice processing/in_process.
+export const reclamarCorreoProceso = (id: string) => rpcCorreo("reclamar_correo_proceso", id);
+export const marcarCorreoProcesoEnviado = (id: string) => rpcCorreo("marcar_correo_proceso_enviado", id);
+export const liberarCorreoProceso = (id: string) => rpcCorreo("liberar_correo_proceso", id);
+
+// Solo el correo (para mandarlo; nunca se registra), el id y el número.
+export async function obtenerDatosCorreoProceso(
+  pedidoId: string,
+): Promise<{ email: string; id: string; numero: number } | null> {
+  const { data, error } = await clienteServicio()
+    .from("pedidos")
+    .select("id, email, numero")
+    .eq("id", pedidoId)
+    .returns<{ id: string; email: string; numero: number }[]>()
+    .maybeSingle();
+  if (error) {
+    registrarError("pedidos/obtener_correo_proceso", error, { pedido: pedidoId });
+    throw new Error("No se pudo leer el pedido.");
+  }
+  return data ?? null;
 }
