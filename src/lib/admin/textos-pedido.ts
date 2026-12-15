@@ -11,6 +11,7 @@ export const ETIQUETA_EVENTO: Record<string, string> = {
   marcado_enviado: "Marcado como enviado",
   revision_resuelta: "Revisión resuelta",
   guia_corregida: "Guía corregida",
+  pedido_cancelado: "Pedido cancelado por admin",
 };
 
 // Qué hacer según el motivo (motivo_revision empieza con una de estas claves).

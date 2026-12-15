@@ -155,7 +155,7 @@ export async function contadoresAdmin(): Promise<Contadores | null> {
 // Devuelven el texto EXACTO de la función si es uno conocido; si no,
 // "no_autorizado", "datos_invalidos" o "error".
 export async function llamarAccionPedido(
-  funcion: "admin_marcar_enviado" | "admin_corregir_guia" | "admin_resolver_revision",
+  funcion: "admin_marcar_enviado" | "admin_corregir_guia" | "admin_resolver_revision" | "admin_cancelar_pedido_pagado",
   args: Record<string, string>,
   conocidas: readonly string[],
 ): Promise<string> {

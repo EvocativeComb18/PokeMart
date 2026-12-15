@@ -17,7 +17,11 @@ import type { Admin } from "./guard";
 export const PAQUETERIA = /^[A-Za-zÁÉÍÓÚÜÑáéíóúüñ0-9][A-Za-zÁÉÍÓÚÜÑáéíóúüñ0-9 .&-]{1,59}$/;
 export const GUIA = /^[A-Za-z0-9][A-Za-z0-9 -]{2,59}$/;
 
-export type FuncionPedido = "admin_marcar_enviado" | "admin_corregir_guia" | "admin_resolver_revision";
+export type FuncionPedido =
+  | "admin_marcar_enviado"
+  | "admin_corregir_guia"
+  | "admin_resolver_revision"
+  | "admin_cancelar_pedido_pagado";
 
 export type DependenciasPedido = {
   verificarAdmin: () => Promise<Admin | null>;
@@ -147,4 +151,33 @@ export async function reenviarCorreoEnvioCon(deps: DependenciasPedido, formData:
     return ERROR;
   }
   return { ok: true, aviso: "correo_programado" };
+}
+
+// Cancelar un pedido YA PAGADO (0009): devuelve el stock. NO devuelve el
+// dinero: el reembolso se hace en el panel de Mercado Pago. Exige la casilla
+// de confirmación y un motivo (que no va a los eventos ni a los registros).
+const RESPUESTAS_CANCELAR = ["cancelado", "ya_cancelado", "ya_enviado", "no_pagado", "no_existe"] as const;
+const MENSAJES_CANCELAR: Record<string, ResultadoAccion> = {
+  cancelado: { ok: true, aviso: "cancelado" },
+  ya_cancelado: { ok: false, error: "Este pedido ya estaba cancelado." },
+  ya_enviado: { ok: false, error: "Este pedido ya se envió: no se puede cancelar desde el panel." },
+  no_pagado: { ok: false, error: "Solo se cancelan aquí pedidos pagados (los sin pagar vencen solos)." },
+  no_existe: { ok: false, error: "Ese pedido no existe." },
+  datos_invalidos: { ok: false, error: "Escribe el motivo (3 a 300 caracteres)." },
+  no_autorizado: NO_AUTORIZADO,
+};
+
+export async function cancelarPagadoCon(deps: DependenciasPedido, formData: FormData): Promise<ResultadoAccion> {
+  if (!(await deps.verificarAdmin().catch(() => null))) return NO_AUTORIZADO;
+  const pedido = idPedido(formData);
+  const motivo = texto(formData, "motivo", 300);
+  if (!pedido) return ERROR;
+  if (formData.get("confirmo") !== "si") {
+    return { ok: false, error: "Marca la casilla: confirma que harás el reembolso en Mercado Pago." };
+  }
+  if (motivo.length < 3 || motivo.length > 300) return MENSAJES_CANCELAR.datos_invalidos;
+  const r = await deps
+    .llamar("admin_cancelar_pedido_pagado", { p_pedido: pedido, p_motivo: motivo }, RESPUESTAS_CANCELAR)
+    .catch(() => "error");
+  return MENSAJES_CANCELAR[r] ?? ERROR;
 }

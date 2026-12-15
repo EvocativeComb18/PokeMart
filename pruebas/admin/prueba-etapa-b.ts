@@ -4,7 +4,7 @@
 // (escapado, sin datos personales, reclamo) y reglas de URLs de fotos.
 // Uso: node pruebas/correr.cjs pruebas/admin/prueba-etapa-b.ts
 
-import { corregirGuiaCon, marcarEnviadoCon, reenviarCorreoEnvioCon, resolverRevisionCon, type DependenciasPedido } from "@/lib/admin/acciones-pedido";
+import { cancelarPagadoCon, corregirGuiaCon, marcarEnviadoCon, reenviarCorreoEnvioCon, resolverRevisionCon, type DependenciasPedido } from "@/lib/admin/acciones-pedido";
 import { detectarTipoImagen, quitarFotoCon, subirFotoCon, type DependenciasFotos } from "@/lib/admin/fotos-producto";
 import { armarCorreoEnvio, enviarCorreoEnvio, type DependenciasCorreoEnvio } from "@/lib/correo/aviso-envio";
 import { esFotoValida, nombreFotoStorage } from "@/lib/fotos";
@@ -219,6 +219,34 @@ async function main() {
     const y = depsPedido(ADMIN, "resuelto");
     const res = await resolverRevisionCon(y.d, fd({ pedido: PID, nota: "no" }));
     ok(!res.ok && y.log.length === 0, "resolver con nota de 2 caracteres: no llama a la base");
+  }
+
+  // ── Cancelar pedido pagado (0009) ─────────────────────────────────────
+  {
+    const y = depsPedido(null);
+    const res = await cancelarPagadoCon(y.d, fd({ pedido: PID, motivo: "Cliente se arrepintió", confirmo: "si" }));
+    ok(!res.ok && res.error === "No autorizado." && y.log.length === 0, "cancelar pagado sin admin: No autorizado y no llama a la base");
+  }
+  {
+    const y = depsPedido(ADMIN, "cancelado");
+    const res = await cancelarPagadoCon(y.d, fd({ pedido: PID, motivo: "Cliente se arrepintió" }));
+    ok(!res.ok && /reembolso/.test(res.error) && y.log.length === 0, "cancelar pagado sin la casilla del reembolso: no llama a la base");
+  }
+  {
+    const y = depsPedido(ADMIN, "cancelado");
+    const res = await cancelarPagadoCon(y.d, fd({ pedido: PID, motivo: "no", confirmo: "si" }));
+    ok(!res.ok && y.log.length === 0, "cancelar pagado con motivo de 2 caracteres: no llama a la base");
+  }
+  {
+    const y = depsPedido(ADMIN, "cancelado");
+    const res = await cancelarPagadoCon(y.d, fd({ pedido: PID, motivo: "Cliente se arrepintió", confirmo: "si" }));
+    ok(res.ok && y.log.length === 1 && y.log[0].startsWith("admin_cancelar_pedido_pagado:") && !y.log.some((l) => l.startsWith("correo")),
+      "cancelar pagado: llama a admin_cancelar_pedido_pagado y no manda correos");
+  }
+  for (const resp of ["ya_cancelado", "ya_enviado", "no_pagado", "no_existe", "error"]) {
+    const y = depsPedido(ADMIN, resp);
+    const res = await cancelarPagadoCon(y.d, fd({ pedido: PID, motivo: "Cliente se arrepintió", confirmo: "si" }));
+    ok(!res.ok, `cancelar pagado con respuesta ${resp}: mensaje de error`);
   }
 
   // ── Correo de envío ───────────────────────────────────────────────────

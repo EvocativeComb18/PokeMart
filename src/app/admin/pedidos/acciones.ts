@@ -7,6 +7,7 @@
 import { after } from "next/server";
 import { redirect } from "next/navigation";
 import {
+  cancelarPagadoCon,
   corregirGuiaCon,
   marcarEnviadoCon,
   reenviarCorreoEnvioCon,
@@ -53,6 +54,12 @@ export async function resolverRevision(_a: EstadoAccionPedido, formData: FormDat
 
 export async function reenviarCorreoEnvio(_a: EstadoAccionPedido, formData: FormData): Promise<EstadoAccionPedido> {
   const r = await reenviarCorreoEnvioCon(reales, formData);
+  if (!r.ok) return { error: r.error };
+  redirect(destino(formData, r.aviso));
+}
+
+export async function cancelarPagado(_a: EstadoAccionPedido, formData: FormData): Promise<EstadoAccionPedido> {
+  const r = await cancelarPagadoCon(reales, formData);
   if (!r.ok) return { error: r.error };
   redirect(destino(formData, r.aviso));
 }

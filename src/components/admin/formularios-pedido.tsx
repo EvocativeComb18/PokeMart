@@ -6,6 +6,7 @@
 
 import { useActionState } from "react";
 import {
+  cancelarPagado,
   corregirGuia,
   marcarEnviado,
   reenviarCorreoEnvio,
@@ -107,6 +108,36 @@ export function FormularioReenviarCorreo({ pedidoId }: { pedidoId: string }) {
       <MensajeError texto={estado.error} />
       <button type="submit" disabled={enviando} className="text-[15px] text-accent hover:underline disabled:opacity-60">
         {enviando ? "Programando…" : "Reenviar correo de envío al cliente"}
+      </button>
+    </form>
+  );
+}
+
+export function FormularioCancelarPagado({ pedidoId, numero }: { pedidoId: string; numero: number }) {
+  const [estado, enviar, enviando] = useActionState<EstadoAccionPedido, FormData>(cancelarPagado, {});
+  return (
+    <form action={enviar} className="space-y-4">
+      <input type="hidden" name="pedido" value={pedidoId} />
+      <p className="text-[15px] text-[#c7c7cc]">
+        Cancela el pedido #{numero} y devuelve sus piezas al inventario. <strong>Esto NO devuelve el
+        dinero:</strong> el reembolso se hace en el panel de Mercado Pago, en el detalle de ese
+        pago, antes o después de cancelar aquí.
+      </p>
+      <label className="block text-[15px] text-[#c7c7cc]">
+        Motivo (solo para ti; no se muestra al cliente)
+        <textarea name="motivo" required minLength={3} maxLength={300} rows={2} className={ENTRADA} />
+      </label>
+      <label className="flex items-center gap-3 text-[15px]">
+        <input type="checkbox" name="confirmo" value="si" required className="size-5" />
+        Ya hice o haré el reembolso en Mercado Pago; esto no devuelve el dinero.
+      </label>
+      <MensajeError texto={estado.error} />
+      <button
+        type="submit"
+        disabled={enviando}
+        className="rounded-full bg-[#ff453a]/80 px-5 py-2.5 text-[15px] font-medium text-white hover:bg-[#ff453a] disabled:opacity-60"
+      >
+        {enviando ? "Cancelando…" : "Cancelar pedido pagado"}
       </button>
     </form>
   );

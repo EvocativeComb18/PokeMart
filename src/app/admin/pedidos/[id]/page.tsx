@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 import {
+  FormularioCancelarPagado,
   FormularioCorregirGuia,
   FormularioMarcarEnviado,
   FormularioReenviarCorreo,
@@ -24,6 +25,7 @@ const AVISOS: Record<string, string> = {
   guia_corregida: "Guía corregida.",
   revision_resuelta: "Revisión marcada como resuelta.",
   correo_programado: "Correo de envío programado. Recarga en un momento para ver si salió.",
+  cancelado: "Pedido cancelado y piezas devueltas al inventario. Recuerda hacer el reembolso en Mercado Pago.",
 };
 
 export default async function PedidoAdminPage({ params, searchParams }: PageProps<"/admin/pedidos/[id]">) {
@@ -132,6 +134,12 @@ export default async function PedidoAdminPage({ params, searchParams }: PageProp
           )}
         </Bloque>
       </div>
+
+      {pedido.estado === "pagado" && (
+        <Bloque titulo="Cancelar pedido pagado">
+          <FormularioCancelarPagado pedidoId={pedido.id} numero={pedido.numero} />
+        </Bloque>
+      )}
 
       {(pedido.nota_revision || pedido.eventos.length > 0) && (
         <Bloque titulo="Historial">
