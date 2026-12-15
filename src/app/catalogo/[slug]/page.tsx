@@ -8,6 +8,7 @@ import { Disponibilidad } from "@/components/catalogo/disponibilidad";
 import { CONTENEDOR } from "@/components/contenedor";
 import { obtenerProductoPorSlug } from "@/lib/catalogo";
 import { formatoMXN } from "@/lib/dinero";
+import { esFotoValida } from "@/lib/fotos";
 
 export async function generateMetadata({
   params,
@@ -15,12 +16,26 @@ export async function generateMetadata({
   const { slug } = await params;
   const producto = await obtenerProductoPorSlug(slug);
   if (!producto) return { title: "Producto no encontrado | PokeMart" };
+  const titulo = `${producto.nombre} · ${producto.edicion} | PokeMart`;
+  const descripcion =
+    producto.tipo === "producto_sellado"
+      ? `${producto.nombre}, producto sellado de ${producto.edicion} en ${producto.idioma}. ${formatoMXN(producto.precioCentavos)} MXN.`
+      : `${producto.nombre} (${producto.edicion}), carta suelta en estado ${producto.estado}, ${producto.idioma}. ${formatoMXN(producto.precioCentavos)} MXN.`;
+  // Imagen para compartir: solo una foto válida (local o del Storage).
+  const foto = producto.fotos.find(esFotoValida);
   return {
-    title: `${producto.nombre} · ${producto.edicion} | PokeMart`,
-    description:
-      producto.tipo === "producto_sellado"
-        ? `${producto.nombre}, producto sellado de ${producto.edicion} en ${producto.idioma}. ${formatoMXN(producto.precioCentavos)} MXN.`
-        : `${producto.nombre} (${producto.edicion}), carta suelta en estado ${producto.estado}, ${producto.idioma}. ${formatoMXN(producto.precioCentavos)} MXN.`,
+    title: titulo,
+    description: descripcion,
+    alternates: { canonical: `/catalogo/${producto.slug}` },
+    openGraph: {
+      type: "website",
+      locale: "es_MX",
+      siteName: "PokeMart",
+      title: titulo,
+      description: descripcion,
+      url: `/catalogo/${producto.slug}`,
+      ...(foto ? { images: [{ url: foto, alt: producto.nombre }] } : {}),
+    },
   };
 }
 

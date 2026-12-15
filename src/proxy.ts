@@ -5,6 +5,11 @@ import { supabaseEnv } from "@/lib/supabase/env";
 // Corre antes de cada página:
 // 1. Renueva la sesión de Supabase en las cookies.
 // 2. Filtro rápido: si no hay sesión y la ruta es /admin, manda a /login.
+// 3. 404 REAL para /catalogo/<slug> inexistente o inactivo: con
+//    cacheComponents la página de detalle se manda por partes (streaming) y
+//    su notFound() ya no puede cambiar el código (sale 200). Aquí se revisa
+//    antes, con la llave pública (RLS: solo productos activos). Si la
+//    consulta falla, se deja pasar (la página muestra "no disponible").
 // NO decide si alguien es admin; eso lo hace requireAdmin() en el servidor.
 export async function proxy(request: NextRequest) {
   const { url, anonKey } = supabaseEnv();
@@ -35,6 +40,27 @@ export async function proxy(request: NextRequest) {
   const { data } = await supabase.auth.getClaims();
 
   const { pathname, search } = request.nextUrl;
+
+  const detalle = /^\/catalogo\/([^/]+)\/?$/.exec(pathname);
+  if (detalle && detalle[1] !== "no-disponible" && !(await productoActivoExiste(detalle[1], url, anonKey))) {
+    // NextResponse.rewrite no respeta un código distinto de 200, así que se
+    // pide la página "no disponible" al propio sitio y se responde con 404.
+    const destino = request.nextUrl.clone();
+    destino.pathname = "/catalogo/no-disponible";
+    destino.search = "";
+    try {
+      const pagina = await fetch(destino, { cache: "no-store", signal: AbortSignal.timeout(5000) });
+      const r404 = new NextResponse(pagina.body, {
+        status: 404,
+        headers: { "content-type": pagina.headers.get("content-type") ?? "text/html; charset=utf-8" },
+      });
+      response.cookies.getAll().forEach((c) => r404.cookies.set(c));
+      return r404;
+    } catch {
+      // Si no se pudo, la página de detalle muestra "no disponible" (con 200).
+      return response;
+    }
+  }
   const isAdminRoute = pathname === "/admin" || pathname.startsWith("/admin/");
 
   if (isAdminRoute && !data?.claims) {
@@ -48,6 +74,32 @@ export async function proxy(request: NextRequest) {
   }
 
   return response;
+}
+
+// Igual que el CHECK de slug en 0002_productos.sql.
+const SLUG_VALIDO = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+
+// true si existe un producto ACTIVO con ese slug; también true si no se pudo
+// consultar (no se inventa un 404 por un fallo de red).
+async function productoActivoExiste(slugCrudo: string, url: string, anonKey: string): Promise<boolean> {
+  let slug: string;
+  try {
+    slug = decodeURIComponent(slugCrudo);
+  } catch {
+    return false;
+  }
+  if (slug.length > 120 || !SLUG_VALIDO.test(slug)) return false;
+  try {
+    const r = await fetch(
+      `${url}/rest/v1/productos?select=id&activa=eq.true&slug=eq.${encodeURIComponent(slug)}&limit=1`,
+      { headers: { apikey: anonKey, Authorization: `Bearer ${anonKey}` }, cache: "no-store", signal: AbortSignal.timeout(3000) },
+    );
+    if (!r.ok) return true;
+    const filas = (await r.json()) as unknown[];
+    return Array.isArray(filas) && filas.length > 0;
+  } catch {
+    return true;
+  }
 }
 
 export const config = {

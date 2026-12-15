@@ -69,6 +69,8 @@ export type FiltrosCatalogo = {
   precioMaxCentavos?: number;
   soloDisponibles: boolean;
   orden: Orden;
+  // Página (desde 1). Cada página muestra LIMITE_CATALOGO productos.
+  pagina: number;
 };
 
 // Opciones de edición y rareza: salen de los productos activos.
@@ -79,6 +81,8 @@ export type OpcionesFiltro = {
 
 // Lo que toda fuente de datos del catálogo debe ofrecer (local o Supabase).
 // Todas las funciones devuelven SOLO productos activos.
+// listarProductos devuelve hasta LIMITE_CATALOGO + 1 productos de la página
+// pedida: el de más solo sirve para saber si hay una página siguiente.
 export type FuenteCatalogo = {
   listarProductos(filtros: FiltrosCatalogo): Promise<Producto[]>;
   obtenerProductoPorSlug(slug: string): Promise<Producto | null>;

@@ -53,7 +53,7 @@ export const local: FuenteCatalogo = {
     return activos()
       .filter((c) => cumple(c, filtros))
       .sort(comparar(filtros))
-      .slice(0, LIMITE_CATALOGO);
+      .slice((filtros.pagina - 1) * LIMITE_CATALOGO, filtros.pagina * LIMITE_CATALOGO + 1);
   },
 
   async obtenerProductoPorSlug(slug) {

@@ -104,6 +104,7 @@ export default async function PedidoAdminPage({ params, searchParams }: PageProp
             <Fila t="Pagado" v={fecha(pedido.pagado_en)} />
             <Fila t="Enviado" v={fecha(pedido.enviado_en)} />
             <Fila t="Cancelado" v={fecha(pedido.cancelado_en)} />
+            {pedido.motivo_cancelacion && <Fila t="Motivo de cancelación" v={pedido.motivo_cancelacion} />}
             <Fila t="Estado en Mercado Pago" v={pedido.mp_estado ?? "—"} />
             <Fila t="Orden de Mercado Pago" v={pedido.mp_orden_id ?? "—"} />
             <Fila t="Correo de pago" v={pedido.correo_pago_enviado_en ? "enviado" : "no enviado"} />

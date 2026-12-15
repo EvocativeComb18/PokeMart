@@ -144,7 +144,8 @@ export const supabase: FuenteCatalogo = {
     consulta = consulta
       .order("created_at", { ascending: false })
       .order("id", { ascending: true })
-      .limit(LIMITE_CATALOGO);
+      // Página pedida + 1 producto para saber si hay página siguiente.
+      .range((f.pagina - 1) * LIMITE_CATALOGO, f.pagina * LIMITE_CATALOGO);
 
     const { data, error } = await consulta.returns<FilaProducto[]>();
     if (error) fallo("listarProductos", error);

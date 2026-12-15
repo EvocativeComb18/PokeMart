@@ -43,16 +43,29 @@ async function Resultados({ searchParams }: { searchParams: Promise<ParametrosUR
   const params = await searchParams;
   const opciones = await listarOpcionesFiltro();
   const filtros = leerFiltros(params, opciones);
-  const productos = await listarProductos(filtros);
+  const resultado = await listarProductos(filtros);
+  // listarProductos trae uno de más para saber si hay página siguiente.
+  const hayMas = resultado.length > LIMITE_CATALOGO;
+  const productos = resultado.slice(0, LIMITE_CATALOGO);
+  const paginado = filtros.pagina > 1 || hayMas;
+  // Enlace a otra página conservando los demás parámetros de la URL.
+  const enlacePagina = (n: number) => {
+    const q = new URLSearchParams();
+    for (const [k, v] of Object.entries(params)) {
+      if (k !== "pagina" && typeof v === "string" && v) q.set(k, v);
+    }
+    if (n > 1) q.set("pagina", String(n));
+    const texto = q.toString();
+    return texto ? `/catalogo?${texto}` : "/catalogo";
+  };
 
   return (
     <div className="mt-8">
       <FormularioFiltros filtros={filtros} opciones={opciones} />
 
       <p className="mt-6 text-[13px] text-muted">
+        {paginado && `Página ${filtros.pagina} · `}
         {productos.length === 1 ? "1 producto" : `${productos.length} productos`}
-        {productos.length === LIMITE_CATALOGO &&
-          ` (se muestran las primeras ${LIMITE_CATALOGO})`}
       </p>
 
       {productos.length > 0 ? (
@@ -63,7 +76,15 @@ async function Resultados({ searchParams }: { searchParams: Promise<ParametrosUR
         </ul>
       ) : (
         <div className="mt-4 rounded-[22px] bg-surface px-6 py-12 text-center">
-          {hayFiltrosActivos(filtros) ? (
+          {filtros.pagina > 1 ? (
+            <p className="text-[19px] font-semibold">
+              No hay más productos en esta página.{" "}
+              <Link href={enlacePagina(1)} className="text-accent hover:underline">
+                Volver a la primera
+              </Link>
+              .
+            </p>
+          ) : hayFiltrosActivos(filtros) ? (
             <>
               <p className="text-[19px] font-semibold">
                 No encontramos productos con esos filtros.
@@ -82,6 +103,26 @@ async function Resultados({ searchParams }: { searchParams: Promise<ParametrosUR
             </p>
           )}
         </div>
+      )}
+
+      {paginado && (
+        <nav aria-label="Páginas del catálogo" className="mt-8 flex items-center justify-center gap-6 text-[17px]">
+          {filtros.pagina > 1 ? (
+            <Link href={enlacePagina(filtros.pagina - 1)} rel="prev" className="text-accent hover:underline">
+              ← Anterior
+            </Link>
+          ) : (
+            <span aria-hidden className="text-muted">← Anterior</span>
+          )}
+          <span className="text-muted">Página {filtros.pagina}</span>
+          {hayMas ? (
+            <Link href={enlacePagina(filtros.pagina + 1)} rel="next" className="text-accent hover:underline">
+              Siguiente →
+            </Link>
+          ) : (
+            <span aria-hidden className="text-muted">Siguiente →</span>
+          )}
+        </nav>
       )}
     </div>
   );

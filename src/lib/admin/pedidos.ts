@@ -86,6 +86,8 @@ export type PedidoDetalle = PedidoLista & {
   correo_envio_enviado_en: string | null;
   pedido_items: { slug: string; nombre: string; cantidad: number; precio_unitario_centavos: number; subtotal_centavos: number }[];
   eventos: EventoPedido[];
+  // Columna de la 0009; null si no hay motivo o la 0009 aún no se aplica.
+  motivo_cancelacion: string | null;
 };
 
 const COLUMNAS_DETALLE =
@@ -112,7 +114,22 @@ export async function obtenerPedidoAdmin(id: string): Promise<PedidoDetalle | nu
     registrarError("admin/pedidos/obtener", pedido.error ?? eventos.error, { pedido: id });
     throw new Error("No se pudo leer el pedido.");
   }
-  return pedido.data ? { ...pedido.data, eventos: eventos.data ?? [] } : null;
+  if (!pedido.data) return null;
+  return { ...pedido.data, eventos: eventos.data ?? [], motivo_cancelacion: await leerMotivoCancelacion(id) };
+}
+
+// Aparte, para no romper el detalle si la 0009 aún no se aplica (la columna
+// no existe): en ese caso, o con cualquier error, devuelve null.
+async function leerMotivoCancelacion(id: string): Promise<string | null> {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("pedidos")
+    .select("motivo_cancelacion")
+    .eq("id", id)
+    .returns<{ motivo_cancelacion: string | null }[]>()
+    .maybeSingle();
+  if (error) return null;
+  return data?.motivo_cancelacion ?? null;
 }
 
 export type Contadores = {

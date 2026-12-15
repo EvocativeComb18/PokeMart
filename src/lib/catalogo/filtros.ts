@@ -16,9 +16,10 @@ import {
   type Tipo,
 } from "@/types/producto";
 
-// Máximo de productos por página. Todavía no hay paginación real: con más de
-// 48 productos, los demás no se muestran (ver "Pendientes antes de lanzar").
+// Productos por página del catálogo.
 export const LIMITE_CATALOGO = 48;
+// Página máxima aceptada en la URL (evita desplazamientos enormes).
+export const MAX_PAGINA = 500;
 
 export const MAX_BUSQUEDA = 60;
 
@@ -81,6 +82,7 @@ export function leerFiltros(
     precioMaxCentavos: max,
     soloDisponibles: primero(params.disponibles) === "1",
     orden: enLista<Orden>(valoresOrden, primero(params.orden)) ?? "recientes",
+    pagina: leerPagina(primero(params.pagina)),
   };
 }
 
@@ -98,4 +100,12 @@ export function hayFiltrosActivos(f: FiltrosCatalogo): boolean {
       f.precioMaxCentavos !== undefined ||
       f.soloDisponibles,
   );
+}
+
+// "3" -> 3. Cualquier otra cosa (vacío, 0, negativo, decimal, letras,
+// demasiado grande) -> 1.
+export function leerPagina(valor: string | undefined): number {
+  if (!valor || !/^\d{1,4}$/.test(valor)) return 1;
+  const n = Number(valor);
+  return n >= 1 && n <= MAX_PAGINA ? n : 1;
 }
