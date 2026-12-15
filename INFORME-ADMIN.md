@@ -1,239 +1,290 @@
-# Informe: panel de admin, etapa B y migración 0008
+# Informe: pagos que no se completan, cancelar pedidos pagados (0009) y fotos
 
-Rama `paso7-admin`, con push hecho. Fecha: 2026-12-14.
+Rama `paso7-admin`, con push hecho. Fecha: 2026-12-15.
 - Sin producción ni compras.
 - No leí `.env.local` ni ninguna clave.
 - Sin merge a main.
-- La 0008 se aplicó **solo en desarrollo**, con tu visto bueno.
+- **La 0009 está escrita y NO aplicada.**
 
-El informe del bloque anterior (etapa A) está en el historial de git: `git show 3485251:INFORME-ADMIN.md`.
+Informes anteriores en git:
+- `git show 3ed2080:INFORME-ADMIN.md` (etapa B y 0008);
+- `git show 3485251:INFORME-ADMIN.md` (etapa A).
 
 ## Archivos para adjuntar
 
 | Archivo | Qué es |
 |---|---|
 | `INFORME-ADMIN.md` | Este informe |
-| `PLAN-ADMIN.md` | Plan del panel, actualizado (etapa B hecha, diferencias y riesgos) |
-| `supabase/migrations/0008_admin_pedidos_fotos.sql` | Migración 0008 (aplicada en desarrollo) |
-| `supabase/pruebas/0008_prueba.sql` | 26 pruebas de la 0008 con rollback |
-| `supabase/pruebas/0007_prueba.sql` | Prueba 3 ajustada (ver abajo) |
-| `pruebas/admin/prueba-etapa-b.ts` | 52 pruebas locales de la etapa B (datos falsos) |
-| `pruebas/admin/prueba-guard-admin.ts` | 55 pruebas locales de guards y del formulario de producto |
+| `supabase/migrations/0009_cancelar_pagado_y_contador.sql` | Migración 0009 (**sin aplicar**) |
+| `supabase/pruebas/0009_prueba.sql` | 12 pruebas con rollback de la 0009 (**sin correr**: requieren la 0009) |
+| `supabase/pruebas/GUIA-PRUEBA-PUBLICA.md` | Guía con la prueba B corregida |
+| `pruebas/pagos/prueba-pedido-pendiente.ts` | 21 pruebas locales del pedido pendiente y de la página de resultado |
+| `pruebas/admin/prueba-etapa-b.ts` | 69 pruebas locales (fotos, pedidos, correo de envío y cancelar pagado) |
 
 ## Commits de este bloque
 
 | Commit | Qué |
 |---|---|
-| `ed17526` | 0008: `admin_corregir_guia` y pruebas ampliadas (26); la prueba 3 de la 0007 aísla la regla de revisión |
-| `6d2ab86` | Código de la etapa B: fotos, pedidos, enviado con correo, corregir guía, revisión, contadores |
-| `d6af7ae` | Correcciones de la revisión independiente |
+| `0187b08` | Fotos: el formato se decide solo por los primeros bytes |
+| `ccd956b` | Pedido pendiente según el `mp_estado` guardado: pagable, rechazado o en proceso |
+| `8d82b41` | Migración 0009 (sin aplicar) y el botón "Cancelar pedido pagado" del panel |
+| `64a40ed` | Correcciones de la revisión independiente |
 | (este) | INFORME-ADMIN.md |
 
 Lint, typecheck y build pasaron antes de cada commit.
 
-## 1. Diff de funciones contra la base (antes de aplicar)
+## 1. Pago que no se completó: "Cancelar y volver a intentar"
 
-Comparé con md5 el cuerpo que había en la base contra el de la 0008 con su cambio revertido. Coincidieron exactamente (`280852b0…` y `005eb1c8…`), así que estos son los únicos cambios.
+El aviso de /carrito y /checkout, la página de resultado, el mensaje de límite y la acción "Completar pago" deciden por el **`mp_estado` guardado**. Ese valor lo escribe `confirmar_pago` al consultar la orden.
 
-`confirmar_pago`: solo la condición de la rama 1a de reversos.
-```diff
-     if p_estado_mp in ('refunded', 'partially_refunded', 'charged_back') then
-+      -- 0008: ya no se compara requiere_revision. Así, si Javi resolvió la
-+      -- revisión, el MISMO aviso repetido no la vuelve a abrir; un reverso
-+      -- distinto (otro estado) sí.
-       if v.mp_estado is distinct from p_estado_mp
--         or v.requiere_revision is distinct from true
-          or v.motivo_revision is distinct from 'pago_revertido: ' || p_estado_mp then
+| `mp_estado` | Qué ve el cliente |
+|---|---|
+| vacío, `created`, `action_required` | "Tienes un pedido sin pagar… Vence en X minutos", con **Completar pago** y **Cancelar pedido** |
+| `failed`, `canceled`, `expired` | "El pago de tu pedido #N no se completó… No se hizo ningún cargo", con **Cancelar y volver a intentar**. **Nunca** "Completar pago" |
+| `processing`, `in_process` | Pago en proceso (punto 2). Sin "Completar pago" y sin "Cancelar" |
+
+**Qué hace "Cancelar y volver a intentar":**
+1. Solo funciona si el pedido es el de la cookie de este navegador.
+2. Pide a Mercado Pago cancelar la orden. Si responde que ya está cerrada (409 + `failed`/`canceled`/`expired`), **cuenta como éxito**.
+3. Cancela el pedido aquí, devuelve el stock y borra la cookie.
+4. Te manda a `/checkout?aviso=reintentar`. El carrito sigue intacto porque vive en el navegador.
+5. Si hay un error de red, el pedido no se toca y pide intentar en un momento.
+
+**Registros sin datos personales para la prueba con OTHE:**
+- `[pagos/diagnostico] … status=… status_detail=… confirmar_pago=no_aprobado` (ya existía): ahí salen `status` y `status_detail`;
+- `[pendiente/reintentar] pedido=<id> resultado=<cancelado|…>`.
+
+**`GUIA-PRUEBA-PUBLICA.md`:** reescribí la prueba B ("Rechazado y volver a intentar") y agregué qué esperar con un pago en proceso. También volví a poner la "e" que se había borrado en "aquí NO se".
+
+## 2. Pago en proceso
+
+- **Aviso de /carrito y /checkout:** "El pago de tu pedido #N está en proceso. Mercado Pago todavía lo está revisando. Tu pedido NO se prepara hasta que el pago se acredite. No vuelvas a pagar." Lleva el enlace **"Ver el estado de mi pedido"** y no ofrece "Completar pago" ni "Cancelar".
+- **Si el correo está configurado**, el aviso agrega: "Si se acredita, te enviaremos la confirmación por correo; si hubiera algún problema con tu pedido, te contactaremos". Lo dejé así porque un pago que se acredita después de que el pedido venció y ya no hay piezas no recibe correo. Sin correo configurado dice "Revisa el estado de tu pedido más tarde".
+- **`/checkout/resultado`:** tiene el caso nuevo `en_proceso`, con el mismo texto y el enlace al estado.
+- **Espera automática:** ahora separa "en proceso" (Mercado Pago lo dice) de "tiempo agotado" (después de 2 minutos sin respuesta).
+- **Pedido cancelado por la tienda:** lo agregué por la revisión. Si Javi cancela un pedido pagado, la página de resultado dice "Tu pedido fue cancelado… El reembolso de tu pago se hace a través de Mercado Pago", en vez de "lo estamos revisando".
+
+## 3. Migración 0009 (escrita, NO aplicada)
+
+**`admin_cancelar_pedido_pagado(pedido, motivo)`:**
+- solo para pedidos en estado `pagado`;
+- revisa `is_admin()` por dentro;
+- bloquea **primero el pedido** y luego **todos sus productos en orden por id**, en una sola pasada (la misma regla de la 0006);
+- devuelve el stock exacto y deja el pedido `cancelado` con fecha;
+- guarda el motivo en la columna nueva `motivo_cancelacion`, que no va a los eventos ni a los registros;
+- registra el evento `pedido_cancelado` (agregado al check) con un detalle fijo: "cancelado por admin; stock devuelto".
+
+Respuestas: `cancelado`, `ya_cancelado`, `ya_enviado`, `no_pagado` y `no_existe`.
+
+**`admin_contadores`:** "por_enviar" ahora exige `mp_estado = 'approved'`.
+
+**Pruebas (`0009_prueba.sql`, 12, sin correr):**
+1. sin sesión y service_role no pueden ejecutarla; además revisa `has_function_privilege`;
+2. un usuario sin rol admin recibe `no_autorizado`;
+3. motivo inválido;
+4. pedido sin pagar;
+5. pedido enviado;
+6. pedido inexistente;
+7. stock exacto (+2 Pikachu, +3 Lugia) y motivo guardado;
+8. cancelar otra vez no vuelve a subir el stock;
+9. evento con detalle fijo y sin datos personales;
+10. no se reclama el correo de pago;
+11. orden de bloqueo;
+12. contador.
+
+La revisión independiente leyó el SQL: es válido en Postgres 17 y las 12 pruebas deberían pasar. Eso solo se confirma al aplicarla.
+
+**En el panel:** el detalle de un pedido pagado tiene el bloque **"Cancelar pedido pagado"**, con motivo y la casilla "Ya hice o haré el reembolso en Mercado Pago; esto no devuelve el dinero". El texto explica que el reembolso se hace en el panel de Mercado Pago, en el detalle de ese pago. **Hasta que apliques la 0009, ese botón responde con un error genérico.**
+
+**Después de cancelar:**
+- si Mercado Pago repite el aviso aprobado del mismo cobro, responde `ya_pagado`: no revive el pedido ni manda correo;
+- si llega el aviso `refunded`, el pedido queda "en revisión" (pago revertido) y Javi lo resuelve con una nota.
+
+## 4. Cookie del aviso (pruebas C y D)
+
+- **Qué encontré:** tú reportaste que todo funcionó salvo la prueba B, así que C (abandonar, aviso y cancelar) y D (límite de pedidos sin pagar) pasaron en tu prueba. Yo no las corrí: requieren pagos reales en Mercado Pago. No había comentado su resultado; lo hago ahora. No vi registros de esas pruebas.
+- **Qué corregí en este bloque:** el aviso ya no ofrece "Completar pago" con una orden cerrada o en proceso. Antes, después de un rechazo, mandaba a un checkout que ya no se podía pagar; eso es lo que viste en la prueba B. El mensaje de límite también respeta la situación.
+- **Límites conocidos (sin cambios):**
+  - la cookie solo recuerda el **último** pedido de ese navegador y dura 1 hora;
+  - en otro navegador, el mensaje de límite es el general ("máximo 30 minutos"), a propósito, para no revelar pedidos ajenos.
+- **Qué falta probar:**
+  - el aviso de **pago rechazado** y "Cancelar y volver a intentar" (prueba B con OTHE);
+  - el aviso de **pago en proceso** (titular `CONT`);
+  - que tras cancelar y reintentar el carrito siga igual y se pueda pagar un pedido nuevo;
+  - que en otro navegador no salga el aviso.
+
+## 5. Fotos
+
+- **El formato se decide SOLO por los primeros bytes.** Se ignoran la extensión y el tipo que declara el navegador. Se sube con el content-type detectado y el nombre final usa esa extensión (`uuid.webp`).
+- **Tu caso:** un WebP real con extensión `.jpg` o `.png` ahora se acepta como `.webp`.
+- **Se siguen rechazando:** SVG, HTML o texto, GIF, PDF, archivos de más de 4 MB y HEIC. Las fotos HEIC del iPhone tienen un mensaje propio que explica cómo exportarlas como JPG.
+- **JPG en CMYK:** se acepta como JPG. Empieza igual que cualquier JPG y Next.js lo convierte al mostrarlo; conviene verlo una vez en tu prueba.
+- **Mensajes:** todos dicen los formatos aceptados: "JPG, PNG, WebP o AVIF (máximo 4 MB)".
+- **Registro de rechazos** (`[admin/fotos/rechazada]`), sin datos personales:
+  - motivo, formato detectado, tamaño e id del producto;
+  - los primeros 8 bytes en hexadecimal; si el archivo parece texto (un CSV, por ejemplo) se omiten;
+  - nunca el nombre del archivo.
+
+## 6. Correos de prueba en tu Gmail
+
+Revisé **solo** los mensajes con "[PRUEBA] PokeMart" en el asunto, incluida la papelera. No abrí otros correos ni copié datos personales al repositorio.
+
+- **Cuántos:** 2, los dos de confirmación de pago, del 14 de diciembre, de "PokeMart <onboarding@resend.dev>".
+  - pedido **#1066**: 1 producto, total $180.00;
+  - pedido **#1068**: 1 producto, total $799.00.
+- **Duplicados:** ninguno. En la base, los dos tienen el correo marcado como enviado una sola vez.
+- **Contenido:** cada uno trae número de pedido, productos, envío, total, el aviso de tienda independiente y el enlace a `/checkout/resultado?pedido=<uuid del mismo pedido>` en la URL de tu túnel. El túnel ya está cerrado, así que el enlace ya no abre; es lo esperado.
+- **Datos personales:** ninguno de los dos trae nombre, teléfono ni dirección.
+- **Correos de envío:** todavía no hay. La paquetería y la guía escapadas solo se pueden revisar cuando marques un pedido como enviado.
+- **Hallazgo:** Resend tiene activado el **seguimiento de clics y aperturas**. Reescribe "Ver mi pedido" para que pase por `resend-clicks.com`, con el uuid del pedido dentro, y agrega un píxel invisible. Antes de lanzar, desactívalo en Resend o menciónalo en el Aviso de privacidad (anotado en CLAUDE.md).
+- **Pedido #1031:** está pagado sin correo. Se pagó el 10 de diciembre, antes de que existiera el correo. Si alguien abre su página de resultado, el correo se mandaría entonces.
+
+## Resultados, línea por línea
+
+**`pruebas/pagos/prueba-pedido-pendiente.ts`: 21/21 OK**
 ```
-`reclamar_correo_pago`:
-```diff
-      and not requiere_revision
-+     and mp_estado = 'approved'
-      and correo_pago_enviado_en is null
+OK    mp_estado null: pagable (con Completar pago)
+OK    mp_estado created: pagable (con Completar pago)
+OK    mp_estado action_required: pagable (con Completar pago)
+OK    mp_estado failed: rechazado, SIN Completar pago
+OK    mp_estado canceled: rechazado, SIN Completar pago
+OK    mp_estado expired: rechazado, SIN Completar pago
+OK    mp_estado processing: en proceso, SIN Completar pago
+OK    mp_estado in_process: en proceso, SIN Completar pago
+OK    rechazado por vencer: se sigue ofreciendo cancelar
+OK    en proceso por vencer: se sigue explicando
+OK    pagable con menos de 3 min: ya no se ofrece pagar
+OK    enlace de pago inválido: no se ofrece pagar
+OK    pedido pagado: sin aviso
+OK    resultado: orden processing → en_proceso
+OK    resultado sin consultar a MP, mp_estado guardado in_process → en_proceso
+OK    resultado: orden failed → sin_cargo (No se hizo ningún cargo)
+OK    resultado: action_required → confirmando
+OK    resultado: pagado sigue igual
+OK    resultado: pagado y luego cancelado por la tienda → cancelado_por_tienda (no "lo estamos revisando")
+OK    resultado: pagado sin stock (cancelado sin cobro confirmado) sigue en revisión
+OK    cancelar con orden fallida (409 de MP): cuenta como éxito y cancela aquí
 ```
 
-## 2 a 4. Aplicación de la 0008
+**`pruebas/admin/prueba-etapa-b.ts`: 69/69 OK**
+```
+OK    firmas JPG, PNG y WebP reconocidas
+OK    AVIF reconocido (marca principal o compatible)
+OK    SVG, HTML y vacío rechazados
+OK    sin admin: No autorizado y no lee ni sube nada
+OK    SVG declarado: rechazado
+OK    SVG disfrazado de PNG: rechazado por los bytes y el mensaje dice los formatos aceptados
+OK    HTML con extensión .jpg: rechazado
+OK    WebP real con extensión .jpg: aceptado como uuid.webp con content-type image/webp
+OK    WebP real con extensión .png: aceptado como uuid.webp con content-type image/webp
+OK    PNG con extensión .jpg: aceptado como uuid.png
+OK    WebP sin tipo declarado por el navegador: aceptado
+OK    JPG en CMYK: aceptado como JPG
+OK    HEIC (iPhone): rechazado con mensaje que explica cómo exportar a JPG
+OK    registro del rechazo: formato, primeros bytes y tamaño, SIN nombre de archivo
+OK    archivo de texto (por ejemplo un CSV) rechazado: el registro NO guarda sus primeros bytes
+OK    más de 4 MB (límite de Vercel): rechazado
+OK    JPG válido: se sube como <uuid>.jpg (nunca el nombre del usuario)
+OK    ya tiene 8 fotos: rechazado
+OK    producto cambiado desde que se abrió la página: no sube
+OK    si no se pudo guardar en el producto, se borra el archivo subido
+OK    la base no deja guardar (RLS): No autorizado y se borra el archivo
+OK    se perdió la respuesta pero la base SÍ guardó: el archivo NO se borra
+OK    id inválido: no hace nada
+OK    quitar sin admin: No autorizado y no toca nada
+OK    quitar foto de Storage: la saca del producto y borra el archivo
+OK    quitar foto local: no intenta borrar nada del bucket
+OK    quitar una foto que no es del producto: no borra nada (no se borran archivos ajenos)
+OK    foto de Storage con uuid y foto local: válidas
+OK    URL rechazada: <supabase>/storage/v1/object/public/productos/foto.jpg
+OK    URL rechazada: <supabase>/storage/v1/object/public/productos/cccccccc-cccc-4ccc-8ccc-cccccccccccc.svg
+OK    URL rechazada: https://evil.supabase.co/storage/v1/object/public/productos/cccccccc-cccc-4ccc-8ccc-cccccccccccc.jpg
+OK    URL rechazada: <supabase>/storage/v1/object/public/productos/../cccccccc-cccc-4ccc-8ccc-cccccccccccc.jpg
+OK    URL rechazada: <supabase>/storage/v1/object/public/productos/cccccccc-cccc-4ccc-8ccc-cccccccccccc.jpg?x=1
+OK    URL rechazada: https://evil.com/x.jpg
+OK    marcar enviado sin admin: No autorizado y no llama a la base
+OK    corregir guía sin admin: No autorizado y no llama a la base
+OK    resolver revisión sin admin: No autorizado y no llama a la base
+OK    marcar enviado sin confirmar la casilla: no llama a la base
+OK    paquetería/guía inválidas ("<script>", "ABC123"): no llama a la base
+OK    paquetería/guía inválidas ("DHL", "<b>x</b>"): no llama a la base
+OK    paquetería/guía inválidas ("DHL", "x"): no llama a la base
+OK    paquetería/guía inválidas ("", "ABC123"): no llama a la base
+OK    paquetería/guía inválidas ("DHL\nBcc: x@y.z", "ABC123"): no llama a la base
+OK    enviado: llama a admin_marcar_enviado y programa el correo de envío
+OK    ya_enviado: mensaje de error y SIN correo
+OK    no_pagado: mensaje de error y SIN correo
+OK    en_revision: mensaje de error y SIN correo
+OK    pago_no_aprobado: mensaje de error y SIN correo
+OK    no_existe: mensaje de error y SIN correo
+OK    error: mensaje de error y SIN correo
+OK    corregir guía: sin correo nuevo
+OK    resolver revisión: programa el correo de envío (la base decide si aplica)
+OK    reenviar correo sin admin: No autorizado y no programa nada
+OK    reenviar correo con id inválido: no programa nada
+OK    resolver con nota de 2 caracteres: no llama a la base
+OK    cancelar pagado sin admin: No autorizado y no llama a la base
+OK    cancelar pagado sin la casilla del reembolso: no llama a la base
+OK    cancelar pagado con motivo de 2 caracteres: no llama a la base
+OK    cancelar pagado: llama a admin_cancelar_pedido_pagado y no manda correos
+OK    cancelar pagado con respuesta ya_cancelado: mensaje de error
+OK    cancelar pagado con respuesta ya_enviado: mensaje de error
+OK    cancelar pagado con respuesta no_pagado: mensaje de error
+OK    cancelar pagado con respuesta no_existe: mensaje de error
+OK    cancelar pagado con respuesta error: mensaje de error
+OK    correo de envío: paquetería y guía escapadas
+OK    correo de envío: sin correo, teléfono ni dirección
+OK    correo de envío: sin enlace a la página de pago
+OK    correo de envío fallido: se libera (se puede reintentar), no se marca
+OK    correo de envío: una sola vez (reclamo) con llave pedido-envio-<id>
+```
 
-- **`admin_corregir_guia(pedido, paqueteria, guia)` agregada:**
-  - solo pedidos `enviado`;
-  - `is_admin()` por dentro y bloqueo del pedido con `for update`;
-  - mismos formatos que marcar enviado;
-  - evento `guia_corregida` (acción agregada al check);
-  - solo `authenticated`.
-
-  Respuestas: `corregida`, `sin_cambios`, `no_enviado` y `no_existe`.
-- **Pruebas viejas:** ningún script ponía pedidos en 'pagado' a mano. Todos pagan con `confirmar_pago(…, 'approved')`, que deja `mp_estado = 'approved'`, así que ninguno falló. Sí ajusté la **prueba 3 de la 0007**: usaba un pedido reembolsado y, con la 0008, pasaba por `mp_estado` aunque la regla de revisión estuviera rota. Ahora usa un pago duplicado, que conserva `mp_estado = 'approved'`. No cambié la migración.
-- **Permisos de Storage:** antes de aplicar comprobé que `postgres` no es dueño de `storage.objects`. Aun así, crear las 4 políticas **funcionó** y no hubo error de permisos.
-- **Aplicada:** el md5 del SQL guardado es idéntico al del archivo (`1ee1beda…`). Existen las 4 políticas, el bucket (5 MB, sin SVG) y las 7 funciones nuevas.
-- **Encabezado viejo:** el archivo todavía dice "ESCRITA, NO APLICADA". No lo cambié, para que siga siendo idéntico a lo aplicado.
-
-## 5. Resultados, línea por línea (todas en desarrollo, con rollback; 0 restos después)
-
-**0008: 26/26 OK**
-```
-OK  1. anon (sin sesión) y service_role no ejecutan funciones del panel (4/4)
-OK  2. usuario sin rol admin: no_autorizado en las 4 funciones y nada cambia (4/4)
-OK  3. usuario sin rol admin no ve eventos
-OK  20. Storage: sin rol admin y sin sesión no suben ni listan (4/4)
-OK  4. guía o paquetería inválidas: datos_invalidos y nada cambia (3/3)
-OK  5. pedido sin pagar: no_pagado
-OK  6. pedido en revisión: en_revision
-OK  7. pedido inexistente: no_existe
-OK  8. pagado: enviado con paquetería, guía y fecha
-OK  9. repetir: ya_enviado y la guía no cambia
-OK  10. resolver revisión: exige nota; guarda quién, cuándo y nota
-OK  11. resolver otra vez: sin_revision
-OK  12. eventos registrados y visibles para el admin (2/2)
-OK  13. admin no escribe directo en pedidos ni en eventos (2/2)
-OK  14. admin_contadores para el admin
-OK  15. correo de envío: solo enviados, una vez, solo service_role (5/5)
-OK  16. Storage: bucket productos (5 MB, sin SVG) y 4 políticas solo admin
-OK  17. reembolsado y resuelto: no se envía (pago_no_aprobado)
-OK  18. reembolso repetido no reabre la revisión; un contracargo nuevo sí
-OK  19. correo de pago: no se reclama con pago revertido aunque esté resuelto
-OK  21. Storage: el admin sube y lista (2/2)
-OK  22. corregir guía: datos_invalidos y no_enviado
-OK  23. corregir guía de un enviado: corregida y con evento
-OK  24. corregir con los mismos datos: sin_cambios y sin evento
-OK  25. corregir guía: no_existe
-OK  26. eventos sin datos personales
-```
-**Ojo con SVG y más de 5 MB:** los rechaza el servicio de Storage al subir por su API, no la base. La prueba 16 revisa la configuración del bucket. El rechazo real lo hace el panel antes de subir: revisa los primeros bytes y el límite de 4 MB (pruebas locales abajo), y conviene confirmarlo en tu prueba.
-
-**0007: 6/6 OK**
-```
-OK  1. pedido pagado sin revisión: se reclama una sola vez
-OK  2. pedido enviado: no se puede reclamar el correo
-OK  3. pedido pagado en revisión: no se puede reclamar el correo
-OK  4. pedido sin pagar: no se puede reclamar el correo
-OK  5. reclamo colgado se retoma; ya enviado no se vuelve a reclamar
-OK  6. permisos: anon/authenticated no; service_role sí (3/3)
-```
-**0006: 9/9 OK**
-```
-OK  1. libera los 2 pedidos vencidos pendientes (2)
-OK  2. A y B quedan cancelados
-OK  3. stock devuelto y sumado por producto (Pikachu y Lugia)
-OK  4. no toca pedidos pagados ni sin vencer
-OK  5. sin vencidos: 0 y nada cambia (0)
-OK  6. productos bloqueados juntos en orden por id; security definer y search_path vacío
-OK  7. pg_cron: una tarea activa cada 5 minutos
-OK  8. permisos: anon/authenticated no; service_role sí (3/3)
-OK  9. liberado por vencimiento = cancelado a mano (estado, cancelado_en, stock)
-```
-**0005: 17/17 OK**
-```
-OK  1. enlaces https de Mercado Pago aceptados (5/5)
-OK  2. enlaces falsos rechazados (16/16 + null)
-OK  3. registrar_orden rechaza los 5 enlaces falsos y no guarda nada (5/5)
-OK  4. registrar_orden guarda la orden y el enlace de pago
-OK  5. registrar_orden no se puede repetir
-OK  6. el CHECK de la tabla rechaza un enlace falso escrito directo
-OK  7. solo existe registrar_orden(pedido, orden, enlace)
-OK  8. cancelado y pagado después, con stock: pagado_tras_vencer
-OK  9. cancelado y pagado después, sin stock: pagado_sin_stock
-OK  10. registrar_orden no toca un pedido cancelado
-OK  11. correo de un pedido sin pagar: no se reclama
-OK  12. pedido pagado: el correo se reclama una sola vez
-OK  13. si el envío falla, se libera y se puede reintentar
-OK  14. correo enviado: marcado y nunca se vuelve a enviar
-OK  15. un reclamo colgado más de 10 minutos se puede retomar
-OK  16. el CHECK impide marcar enviado el correo de un pedido sin pagar
-OK  17. permisos: anon/authenticated sin acceso; service_role solo por funciones (6/6)
-```
-**0003: 28/28 OK**
-```
-OK  1, 2, 3a, 3b (6/6), 3c, 4, 5, 6, 7, 8, 9, 10, 11 (1 liberado), 12
-OK  14a, 14b, 14c, 14d, 14e, 14f, 14g, 14h
-OK  13a, 13b, 13c (0 pedidos), 13d, 13e, 13f
-```
-**Locales:**
-- `prueba-etapa-b.ts`: 52/52 OK (fotos, acciones de pedidos, correo de envío y URLs).
-- `prueba-guard-admin.ts`: 55/55 OK.
+**Otras pruebas locales:**
+- `pruebas/admin/prueba-guard-admin.ts`: 55/55 OK.
 - Correo de pago, cancelar y firma: OK.
 
-**En tu `npm run dev`, sin sesión:** `/admin`, `/admin/pedidos` y `/admin/pedidos/<id>` responden 307 a `/login`. `/catalogo` responde 200.
+**En tu `npm run dev`:**
+- `/carrito`, `/checkout` y `/checkout/resultado?pedido=<uuid inexistente>` responden 200 sin errores.
+- `/checkout?aviso=reintentar` muestra el texto fijo, y `/checkout?aviso=<script>` no muestra nada.
+- `/admin/pedidos` sin sesión responde 307 a `/login`.
 
-## 6. Qué hace la etapa B
+**En la base:** no corrí pruebas SQL, porque la 0009 no está aplicada. Solo hice consultas de lectura:
+- el nombre del check que la 0009 reemplaza: `pedidos_eventos_accion_check`;
+- los pedidos #1031, #1066 y #1068 (estado, total y correo marcado).
 
-**Fotos**
-- Se suben desde la página de editar producto y se pueden quitar.
-- El nombre en el bucket es un **uuid aleatorio**; el nombre del archivo del usuario no se usa.
-- El tipo que declara el navegador debe coincidir con los **primeros bytes** del archivo (JPG, PNG, WebP o AVIF). Un SVG o un HTML disfrazados se rechazan.
-- Máximo **4 MB** (Vercel corta en 4.5 MB) y 8 fotos por producto.
-- Se guardan solo si el producto no cambió desde que abriste la página.
-- Si guardar falla, se relee el producto y el archivo se borra solo si de verdad no quedó.
-- El formulario principal ya no edita fotos, así no puede sobrescribirlas.
+## Revisión independiente
 
-**Pedidos**
-- **`/admin/pedidos`:** lista sin datos personales (número, fecha, estado, total, revisión) con filtros. "Por enviar" solo incluye pedidos con pago aprobado.
-- **`/admin/pedidos/[id]`:** es el **único** lugar con nombre, dirección, teléfono y correo. Tiene `noindex` por el layout.
-- **Marcar enviado:** con casilla de confirmación. Al marcarlo, el correo de envío se programa con `after()` y la pantalla no espera a Resend.
-- **Corregir guía:** sin correo nuevo.
-- **Resolver revisión:** pide una nota y explica qué hacer según el motivo.
-- **Reenviar correo de envío:** un botón para cuando falló.
+No encontró nada grave.
 
-**Correo de envío**
-- Reclamo atómico y llave de idempotencia `pedido-envio-<id>`.
-- Paquetería y guía **escapadas**.
-- Sin nombre, teléfono ni dirección, y sin enlace a la página de pago.
+**Corregido (`64a40ed`):**
+- **Pedido cancelado por la tienda:** la página de resultado decía "lo estamos revisando". Ahora tiene su propio caso.
+- **Promesa de correo:** el texto de pago en proceso ya no la hace tajante.
+- **"Cancelamos tu pedido anterior":** salía también cuando el pedido no existía. Ya no.
+- **Botón de reintento en la espera automática:** ahora solo sale si el pedido sigue pendiente.
+- **Registro de fotos:** con 8 bytes y nada si el archivo es texto.
+- **Prueba 1 de la 0009:** ahora revisa los permisos con `has_function_privilege`.
+- Una variable sin usar.
 
-**Seguridad**
-- **Cada Server Action** (subir y quitar foto, marcar enviado, corregir guía, resolver revisión y reenviar correo) llama `verificarAdmin()` antes de leer el formulario.
-- Las funciones de la base vuelven a revisar `is_admin()`.
-- Los registros llevan solo códigos e ids, y `pedidos_eventos` solo la paquetería y el motivo (prueba 26).
+**Pendiente (anotado en CLAUDE.md):**
+- mostrar `motivo_cancelacion` en el panel después de aplicar la 0009;
+- no desplegar esta rama antes que la 0009.
 
-## 7. Huecos conocidos (anotados en CLAUDE.md)
-
-1. **No hay forma de cancelar un pedido YA PAGADO devolviendo el stock.** Si Javi reembolsa en Mercado Pago un pedido que no va a enviar, sus piezas no vuelven al inventario. Hace falta una función `admin_cancelar_pagado` en una 0009.
-2. **Borrar pedidos de prueba:** hay que borrar primero sus eventos y sus items, con SQL revisado. No hay función para esto a propósito.
-
-## Hallazgo de tu prueba pública: no se pudo reintentar el pago
-
-- **Qué pasó:** en la prueba B de la guía, Mercado Pago no dejó reintentar en el mismo checkout después del rechazo.
-- **Causa probable:** con la API de Orders, un cobro rechazado deja la orden en estado final (`failed`), y su enlace de pago ya no sirve. En la guía yo había escrito que sí se podía reintentar: eso estaba mal.
-- **Problema en la tienda:** el aviso de /carrito sigue ofreciendo "Completar pago" en ese caso.
-- **Propuesta (sin implementar):** con `mp_estado` `failed`, `canceled` o `expired`, ocultar "Completar pago" y decir "Tu pago fue rechazado. Cancela este pedido y vuelve a intentarlo con un pedido nuevo", dejando solo [Cancelar pedido]. Para confirmarlo me sirve la línea `[pagos/diagnostico] … status=…` de esa prueba.
-
-## 8. Revisión independiente
-
-No encontró fallas de autorización, IDOR, XSS ni filtración de datos de clientes.
-
-**Corregido (`d6af7ae`):**
-- **Pedidos reembolsados en "Por enviar":** después de resolverlos se quedaban para siempre en esa lista. Ahora la lista y el contador exigen pago aprobado.
-- **Correo de envío fallido:** no se volvía a intentar nunca. Ahora hay un botón para reenviarlo y también se programa al resolver una revisión.
-- **Fotos de 4.4 a 5 MB:** fallaban en Vercel sin el mensaje propio. El límite bajó a 4 MB, con aviso en el navegador.
-- **`?aviso=__proto__` rompía la página del admin:** ahora los avisos se buscan con `Object.hasOwn`.
-- **Bloqueo optimista del formulario:** se debilitaba al subir una foto. Ahora se vuelve a montar con los datos de la base.
-- **Foto rota:** si se perdía la respuesta de la base, se podía borrar el archivo de una foto que sí quedó guardada. Ahora se revisa antes de borrar.
-- **Enlace engañoso:** el correo de envío llevaba a la página de pago. Se quitó.
-
-**Pendientes (anotados en PLAN-ADMIN.md):**
-- **Contador en SQL:** `admin_contadores` cuenta "por enviar" sin mirar `mp_estado`. El panel lo corrige contando aparte; queda para una 0009.
-- **Límite de 4.5 MB para todas las acciones:** `bodySizeLimit` también aplica a las Server Actions públicas. Se resuelve con el límite por IP o subiendo fotos con URL firmada.
-- **Archivo "políglota":** uno con encabezado de imagen válido seguido de otro contenido se acepta. Solo un admin puede subirlo y se sirve como imagen desde el dominio de Supabase. A futuro se puede volver a codificar la imagen.
-- **Archivos huérfanos:** si una subida falla a mitad, el archivo puede quedar en el bucket. Haría falta una limpieza ocasional.
-- **Pruebas:** no hay pruebas de las Server Actions reales, solo de sus núcleos con dependencias falsas.
-
-**Otra cosa:** `supabase/pruebas/GUIA-PRUEBA-PUBLICA.md` tiene un cambio tuyo sin guardar en git (se borró una "e" en "no se"). No lo toqué.
-
-## Lo que te toca probar
+## Lo que te toca
 
 TE TOCA A TI:
-1. Actualiza y arranca:
+1. **Revisa la 0009** y dime si la aplico en desarrollo. Después corro sus 12 pruebas y las anteriores:
    ```
-   git fetch && git checkout paso7-admin && git pull && npm run dev
+   open supabase/migrations/0009_cancelar_pagado_y_contador.sql
    ```
-   Reinicia `npm run dev` aunque ya estuviera corriendo: cambió `next.config.ts` (fotos remotas y límite de tamaño).
-2. **Fotos:** entra a `/admin/productos` → abre un producto → **Subir foto**:
-   - una JPG de menos de 4 MB debe aparecer en la lista y en `/catalogo`;
-   - una de más de 4 MB debe dar aviso y no subirse;
-   - un archivo renombrado a `.jpg` que no sea imagen (por ejemplo, un `.txt`) debe decir "no es una imagen";
-   - **Quitar** debe desaparecerla.
-3. **Pedidos:** abre `/admin/pedidos` → "Por enviar" → abre un pedido pagado → escribe la paquetería y la guía → marca la casilla → **Marcar como enviado**:
-   - debe pasar a "Enviado" y llegar el correo "[PRUEBA] PokeMart: tu pedido #N va en camino" a tu `CORREO_REDIRIGIR_A`;
-   - prueba **Corregir guía**, que no debe mandar correo.
-4. **Revisión:** si tienes un pedido "En revisión", resuélvelo con una nota y revisa el historial.
-5. **Contadores:** `/admin` debe mostrar los números y sus enlaces deben llevar a cada filtro.
-6. **Pago rechazado:** dime si quieres que implemente la propuesta del reintento. Si tienes la línea `[pagos/diagnostico] … status=…` de esa prueba, pégamela.
-7. **Siguiente migración:** dime si hago la 0009, con `admin_cancelar_pagado` (devolver stock de un pedido pagado y cancelado) y el contador "por enviar" con `mp_estado`.
+2. **Fotos:** `git pull` y reinicia `npm run dev`. Luego, en un producto:
+   - sube tu WebP con extensión `.jpg` y el de `.png`: deben aceptarse;
+   - sube una foto HEIC del iPhone: debe salir el mensaje de exportar como JPG;
+   - sube un `.txt` renombrado a `.jpg`: debe rechazarse con los formatos aceptados;
+   - si tienes un JPG en CMYK, súbelo y revisa que se vea bien en el catálogo.
+3. **Pago rechazado (prueba B de la guía, con túnel):** paga con titular `OTHE`.
+   - Vuelve a /carrito: debe salir "El pago de tu pedido #N no se completó" con **Cancelar y volver a intentar** y sin "Completar pago".
+   - Púlsalo: debes llegar a /checkout con tu carrito intacto.
+   - Pégame las líneas `[pagos/diagnostico]` y `[pendiente/reintentar]`.
+4. **Pago en proceso (opcional, titular `CONT`):** /carrito y la página de resultado deben decir "en proceso", con el enlace al estado y sin "Completar pago".
+5. **Correo de envío:** marca un pedido pagado como enviado desde el panel. Así aparece el correo "[PRUEBA] … va en camino" y reviso que la paquetería y la guía vengan bien escapadas.
+6. **Resend:** desactiva el seguimiento de clics y aperturas, o dime si prefieres mencionarlo en el Aviso de privacidad.
