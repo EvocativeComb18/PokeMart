@@ -11,6 +11,14 @@ export async function createClient() {
   const cookieStore = await cookies();
 
   return createServerClient(url, anonKey, {
+  // Cookie de sesión: httpOnly (el JavaScript de la página no la lee; el
+  // navegador no usa Supabase directo), secure en producción, lax y 7 días.
+  cookieOptions: {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "lax",
+    maxAge: 60 * 60 * 24 * 7,
+  },
     cookies: {
       getAll() {
         return cookieStore.getAll();

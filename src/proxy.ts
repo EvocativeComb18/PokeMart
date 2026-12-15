@@ -16,6 +16,14 @@ export async function proxy(request: NextRequest) {
   let response = NextResponse.next({ request });
 
   const supabase = createServerClient(url, anonKey, {
+  // Cookie de sesión: httpOnly (el JavaScript de la página no la lee; el
+  // navegador no usa Supabase directo), secure en producción, lax y 7 días.
+  cookieOptions: {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "lax",
+    maxAge: 60 * 60 * 24 * 7,
+  },
     cookies: {
       getAll() {
         return request.cookies.getAll();
@@ -45,7 +53,18 @@ export async function proxy(request: NextRequest) {
   if (detalle && detalle[1] !== "no-disponible" && !(await productoActivoExiste(detalle[1], url, anonKey))) {
     // NextResponse.rewrite no respeta un código distinto de 200, así que se
     // pide la página "no disponible" al propio sitio y se responde con 404.
+    // En Vercel, el origen sale de NEXT_PUBLIC_SITE_URL (no del Host que
+    // manda el cliente); en local, de la propia petición.
     const destino = request.nextUrl.clone();
+    if (process.env.VERCEL === "1") {
+      try {
+        const base = new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "");
+        destino.protocol = base.protocol;
+        destino.host = base.host;
+      } catch {
+        return response;
+      }
+    }
     destino.pathname = "/catalogo/no-disponible";
     destino.search = "";
     try {

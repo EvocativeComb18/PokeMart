@@ -7,7 +7,7 @@
 -- DESPUÉS de correr 0010_limite_por_ip.sql.
 --
 -- Resultado esperado: un "ERROR" que empieza con
--- "RESULTADO DE LAS PRUEBAS 0010" y donde las 8 líneas dicen OK.
+-- "RESULTADO DE LAS PRUEBAS 0010" y donde las 9 líneas dicen OK.
 
 begin;
 
@@ -77,6 +77,12 @@ begin
                          and schedule = '17 * * * *' and active
                          and command like '%limites_peticiones where ventana_inicio < now() - interval ''1 day''%') = 1
              then 'OK   ' else 'FALLA' end || ' 8. pg_cron: limpieza cada hora de filas de más de 1 día' || E'\n';
+
+  -- 9. service_role ya no tiene permisos sobre public.admins.
+  r := r || case when not has_table_privilege('service_role', 'public.admins', 'select')
+                  and not has_table_privilege('service_role', 'public.admins', 'insert')
+                  and not has_table_privilege('service_role', 'public.admins', 'delete')
+             then 'OK   ' else 'FALLA' end || ' 9. service_role sin permisos sobre public.admins' || E'\n';
 
   raise exception E'RESULTADO DE LAS PRUEBAS 0010 (todo se deshizo, no quedó ningún cambio):\n%', r;
 end;

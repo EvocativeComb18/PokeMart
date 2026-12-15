@@ -53,6 +53,11 @@ async function main() {
   env.NODE_ENV = "production";
   ok(destinatarioReal("c@example.com")?.para === "c@example.com", "producción: ignora CORREO_REDIRIGIR_A");
   ok(destinatarioReal("a@b.c\nBcc: x@y.z") === null, "dirección con salto de línea rechazada");
+  env.VERCEL = "1"; env.VERCEL_ENV = "preview";
+  ok(destinatarioReal("c@example.com")?.para === "yo@example.com", "vista previa de Vercel (NODE_ENV=production): SÍ redirige");
+  env.VERCEL_ENV = "production";
+  ok(destinatarioReal("c@example.com")?.para === "c@example.com", "Vercel producción: ignora CORREO_REDIRIGIR_A");
+  delete env.VERCEL; delete env.VERCEL_ENV;
   env.NODE_ENV = "development"; delete env.CORREO_REDIRIGIR_A;
 
   // enviarCorreo con fetch falso: headers y que no registre la dirección.

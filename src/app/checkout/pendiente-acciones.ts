@@ -17,6 +17,7 @@ import { esUuid } from "@/lib/carrito/reglas";
 import { cancelarPedidoCliente, type ResultadoCancelar } from "@/lib/pedidos/cancelar";
 import { borrarCookiePedido, leerCookiePedido } from "@/lib/pedidos/cookie";
 import { obtenerPendienteVerificado } from "@/lib/pedidos/verificar-pendiente";
+import { limitar, mensajeLimite } from "@/lib/limite-ip";
 import { registrarError, registrarInfo } from "@/lib/registro";
 
 export type EstadoCompletar = { error?: string };
@@ -28,6 +29,10 @@ export async function completarPago(
   const valor = formData.get("pedido");
   const pedidoId = typeof valor === "string" ? valor.toLowerCase() : "";
   if (!esUuid(pedidoId)) return { error: "No encontramos ese pedido." };
+
+  // Límite por IP (cubeta completar): cada llamada consulta Mercado Pago.
+  const limite = await limitar("completar");
+  if (!limite.permitido) return { error: mensajeLimite(limite) };
 
   let destino: string;
   try {

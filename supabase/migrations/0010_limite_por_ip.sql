@@ -88,7 +88,16 @@ revoke execute on function public.rate_limit_check(text, text, integer, integer)
 grant execute on function public.rate_limit_check(text, text, integer, integer) to service_role;
 
 -- ════════════════════════════════════════════════════════════════════════
--- 3. Limpieza con pg_cron: cada hora, filas de más de 1 día
+-- 3. Auditoría (2026-12-15): service_role no debe tocar public.admins
+-- ════════════════════════════════════════════════════════════════════════
+-- 0001 solo quitó permisos a anon y authenticated. En Supabase, service_role
+-- recibe por defecto todos los permisos de las tablas nuevas y se salta RLS:
+-- con la llave secreta se podría insertar una fila en admins. El servidor
+-- nunca lee ni escribe admins (is_admin() es security definer).
+revoke all on table public.admins from service_role;
+
+-- ════════════════════════════════════════════════════════════════════════
+-- 4. Limpieza con pg_cron: cada hora, filas de más de 1 día
 -- ════════════════════════════════════════════════════════════════════════
 -- 1 día = la ventana más larga posible; así nunca se borra una ventana que
 -- sigue activa.

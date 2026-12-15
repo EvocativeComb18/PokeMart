@@ -30,7 +30,7 @@ import { headers } from "next/headers";
 import { registrarError, registrarInfo } from "@/lib/registro";
 import { clienteServicio } from "@/lib/supabase/servicio";
 
-export type Cubeta = "crear_pedido" | "cotizar" | "resultado" | "espera";
+export type Cubeta = "crear_pedido" | "cotizar" | "resultado" | "espera" | "login" | "completar";
 
 // Límites por cubeta (por IP). Generosos: en México muchos celulares
 // comparten IP. Ajustables con datos reales.
@@ -43,6 +43,11 @@ export const LIMITES: Record<Cubeta, { maximo: number; ventanaSegundos: number; 
   resultado: { maximo: 30, ventanaSegundos: 60, cerradoEnProduccion: false },
   // Espera automática de la página de resultado (cada 4 s una consulta).
   espera: { maximo: 40, ventanaSegundos: 60, cerradoEnProduccion: false },
+  // Inicio de sesión del panel: evita fuerza bruta (Supabase ve la IP de
+  // Vercel, no la del atacante).
+  login: { maximo: 10, ventanaSegundos: 900, cerradoEnProduccion: true },
+  // "Completar pago": cada llamada consulta la orden en Mercado Pago.
+  completar: { maximo: 10, ventanaSegundos: 60, cerradoEnProduccion: false },
 };
 
 export type ResultadoLimite = { permitido: true } | { permitido: false; reintentarEn: number; motivo: "limite" | "error" };

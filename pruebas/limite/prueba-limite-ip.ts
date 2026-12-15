@@ -81,6 +81,15 @@ async function main() {
   ok(LIMITES.crear_pedido.cerradoEnProduccion && !LIMITES.cotizar.cerradoEnProduccion
      && LIMITES.crear_pedido.maximo < LIMITES.cotizar.maximo, "límites distintos por cubeta; solo crear_pedido cierra en producción");
 
+  ok(LIMITES.login.cerradoEnProduccion && LIMITES.login.maximo === 10 && LIMITES.login.ventanaSegundos === 900,
+    "login: 10 intentos cada 15 min por IP y falla cerrado en producción");
+  ok(!LIMITES.completar.cerradoEnProduccion && LIMITES.completar.maximo === 10, "Completar pago: 10 por minuto por IP");
+  res = silencio();
+  x = deps({ lanza: true, produccion: () => true });
+  r = await limitar("login", x.d);
+  res();
+  ok(!r.permitido, "producción, falla la base: el login falla CERRADO");
+
   console.log(fallas === 0 ? "TODAS OK" : `${fallas} FALLA(S)`);
   process.exit(fallas ? 1 : 0);
 }

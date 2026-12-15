@@ -9,8 +9,9 @@ import "server-only";
 // - CORREO_REMITENTE   : por ejemplo "PokeMart <onboarding@resend.dev>".
 // - CORREO_REDIRIGIR_A : SOLO fuera de producción. Manda todos los correos a
 //                        esa dirección (el comprador de prueba de Mercado Pago
-//                        tiene un correo inventado). Con NODE_ENV=production
-//                        se ignora siempre.
+//                        tiene un correo inventado). Se ignora en producción
+//                        real (VERCEL_ENV=production, o NODE_ENV=production
+//                        fuera de Vercel); sí funciona en vistas previas.
 // Sin RESEND_API_KEY o sin CORREO_REMITENTE no se envía nada.
 //
 // Registros: solo el código HTTP y el id del pedido. Nunca la dirección, el
@@ -35,7 +36,13 @@ export function correoConfigurado(): boolean {
 // producción. null si la dirección no sirve.
 export function destinatarioReal(email: string): { para: string; redirigido: boolean } | null {
   const redirigir = process.env.CORREO_REDIRIGIR_A?.trim();
-  if (redirigir && process.env.NODE_ENV !== "production") {
+  // Producción real: VERCEL_ENV=production, o NODE_ENV=production fuera de
+  // Vercel. En las vistas previas de Vercel (NODE_ENV también es production)
+  // SÍ se redirige, para no mandar correos a compradores de prueba.
+  const produccionReal =
+    process.env.VERCEL_ENV === "production" ||
+    (process.env.NODE_ENV === "production" && process.env.VERCEL !== "1");
+  if (redirigir && !produccionReal) {
     return DIRECCION.test(redirigir) ? { para: redirigir, redirigido: true } : null;
   }
   return DIRECCION.test(email) ? { para: email, redirigido: false } : null;
