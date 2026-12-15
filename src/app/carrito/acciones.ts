@@ -7,12 +7,16 @@
 // - Recibe `unknown` y cotizar() valida todo a mano.
 // - No necesita sesión: solo lee productos activos, igual que el catálogo.
 // - Ante cualquier error inesperado responde un mensaje genérico, sin detalles.
-// - Pendiente antes de lanzar: límite de peticiones (ver CLAUDE.md).
+// - Límite por IP (src/lib/limite-ip.ts, cubeta cotizar).
 
 import { cotizar, type Cotizacion } from "@/lib/carrito/cotizar";
+import { limitar, mensajeLimite } from "@/lib/limite-ip";
 import { registrarError } from "@/lib/registro";
 
 export async function cotizarCarrito(entrada: unknown): Promise<Cotizacion> {
+  // Límite por IP (cubeta cotizar).
+  const limite = await limitar("cotizar");
+  if (!limite.permitido) return { ok: false, error: mensajeLimite(limite) };
   try {
     return await cotizar(entrada);
   } catch (error) {

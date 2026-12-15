@@ -11,7 +11,8 @@
 // - Límite en la base: 2 pedidos sin pagar por correo y por teléfono. El
 //   mensaje solo da los minutos exactos si la cookie de ESTE navegador
 //   apunta a uno de esos pedidos (si no, no revela nada de pedidos ajenos).
-// - Pendiente antes de lanzar: límite de peticiones por IP (ver CLAUDE.md).
+// - Límite por IP (src/lib/limite-ip.ts, cubeta crear_pedido): en producción
+//   falla CERRADO si el límite no se puede revisar.
 // - Los errores se registran solo con su código y el id del pedido.
 
 import { redirect } from "next/navigation";
@@ -32,6 +33,7 @@ import {
   type Campo,
   type DatosContacto,
 } from "@/lib/pedidos/validar-checkout";
+import { limitar, mensajeLimite as mensajeLimiteIp } from "@/lib/limite-ip";
 import { registrarError } from "@/lib/registro";
 
 export type EstadoCheckout = {
@@ -80,6 +82,10 @@ export async function crearPedidoYPagar(
     };
   }
   const valores = validado.contacto;
+
+  // Límite por IP ANTES de crear el pedido (aparta stock).
+  const limite = await limitar("crear_pedido");
+  if (!limite.permitido) return { intento, error: mensajeLimiteIp(limite), valores };
 
   let destino: string;
   try {

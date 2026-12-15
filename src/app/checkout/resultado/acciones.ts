@@ -9,14 +9,15 @@
 // - Lee el estado en la BASE (ahí lo deja el webhook). A Mercado Pago solo le
 //   pregunta si el pedido sigue pendiente, tiene orden registrada y pasaron al
 //   menos 15 segundos desde la última consulta de ese pedido EN ESTE SERVIDOR
-//   (memoria del proceso: es un freno, no una garantía; el límite real por
-//   IP sigue pendiente, ver CLAUDE.md).
+//   (memoria del proceso: es un freno, no una garantía). Además hay límite por
+//   IP (src/lib/limite-ip.ts, cubeta espera).
 // - Devuelve solo el caso y el número del pedido: nada de datos personales.
 
 import { esUuid } from "@/lib/carrito/reglas";
 import { casoResultado, type CasoResultado } from "@/lib/mercadopago/caso-resultado";
 import { procesarOrden, type ResultadoProceso } from "@/lib/mercadopago/procesar-orden";
 import { obtenerPedidoPublico } from "@/lib/pedidos/pedidos";
+import { limitar } from "@/lib/limite-ip";
 import { registrarError } from "@/lib/registro";
 
 // pendiente: el pedido sigue sin pagar (para ofrecer "Cancelar y volver a
@@ -44,6 +45,11 @@ export async function consultarEstadoPago(
     return { caso: "no_identificado", numero: null };
   }
   const id = pedidoId.toLowerCase();
+
+  // Límite por IP (cubeta espera). Si se pasa, se sigue esperando sin
+  // consultar nada.
+  const limite = await limitar("espera");
+  if (!limite.permitido) return { caso: "confirmando", numero: null };
 
   try {
     let pedido = await obtenerPedidoPublico(id);

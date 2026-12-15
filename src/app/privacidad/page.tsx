@@ -46,8 +46,14 @@ export default function PrivacidadPage() {
       <p>
         <strong>Datos técnicos:</strong> como cualquier sitio, nuestros servidores (Vercel)
         registran la dirección IP y datos básicos de cada visita (fecha, página y navegador), para
-        operar el sitio y protegerlo contra abusos. <Pendiente>plazo de conservación de estos
-        registros y, si se agrega el límite de intentos por IP, mencionarlo aquí</Pendiente>
+        operar el sitio y protegerlo contra abusos. <Pendiente>plazo de conservación de los
+        registros de Vercel</Pendiente>
+      </p>
+      <p>
+        <strong>Límite de intentos:</strong> para evitar abusos (por ejemplo, pedidos falsos que
+        apartan productos), guardamos por poco tiempo un identificador cifrado de tu dirección IP
+        junto con el número de intentos. No guardamos la IP en claro: con el identificador no se
+        puede saber cuál era sin una clave que solo tiene el servidor. Se borra a las 24 horas.
       </p>
       <p>
         <strong>No guardamos datos de tarjetas ni de cuentas bancarias:</strong> el pago se hace

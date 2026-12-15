@@ -2,7 +2,8 @@ import "server-only";
 
 // Cliente de Supabase con la llave SECRETA (rol service_role).
 //
-// ⚠️ Solo lo importa src/lib/pedidos/pedidos.ts. "server-only" hace que el
+// ⚠️ Solo lo importan src/lib/pedidos/pedidos.ts y src/lib/limite-ip.ts (que
+// solo llama a la función rate_limit_check de la 0010). "server-only" hace que el
 // build falle si algún archivo del navegador lo importa, y la variable no
 // lleva el prefijo NEXT_PUBLIC_, así que Next.js nunca la manda al navegador.
 //

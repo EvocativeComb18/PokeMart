@@ -17,6 +17,7 @@ import {
   quedaTiempoParaPagar,
   type PedidoPublico,
 } from "@/lib/pedidos/pedidos";
+import { limitar, mensajeLimite } from "@/lib/limite-ip";
 import { registrarInfo } from "@/lib/registro";
 
 export const metadata: Metadata = {
@@ -64,6 +65,16 @@ async function Resultado({
   const parametros = await searchParams;
   // La hora se lee en cada petición (para saber si el pedido aún se puede pagar).
   await connection();
+  // Límite por IP (cubeta resultado): cada visita consulta a Mercado Pago.
+  const limite = await limitar("resultado");
+  if (!limite.permitido) {
+    return (
+      <Mensaje titulo="Demasiadas consultas.">
+        {mensajeLimite(limite)} Si ya pagaste, no vuelvas a pagar: recarga esta página en un
+        momento.
+      </Mensaje>
+    );
+  }
   const ordenUrl = uno(parametros.order_id);
   const pedidoUrl = uno(parametros.pedido)?.toLowerCase();
   const referenciaUrl = uno(parametros.external_reference)?.toLowerCase();
