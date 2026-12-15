@@ -19,7 +19,9 @@ import { procesarOrden, type ResultadoProceso } from "@/lib/mercadopago/procesar
 import { obtenerPedidoPublico } from "@/lib/pedidos/pedidos";
 import { registrarError } from "@/lib/registro";
 
-export type EstadoEspera = { caso: CasoResultado; numero: number | null };
+// pendiente: el pedido sigue sin pagar (para ofrecer "Cancelar y volver a
+// intentar" solo si todavía tiene sentido).
+export type EstadoEspera = { caso: CasoResultado; numero: number | null; pendiente?: boolean };
 
 const MIN_ENTRE_CONSULTAS_MP_MS = 15_000;
 const ultimaConsultaMp = new Map<string, number>();
@@ -59,7 +61,11 @@ export async function consultarEstadoPago(
       pedido = await obtenerPedidoPublico(id);
       if (!pedido) return { caso: "no_identificado", numero: null };
     }
-    return { caso: casoResultado(pedido, proceso), numero: pedido.numero };
+    return {
+      caso: casoResultado(pedido, proceso),
+      numero: pedido.numero,
+      pendiente: pedido.estado === "pendiente_pago",
+    };
   } catch (error) {
     // Mercado Pago o la base fallaron: se sigue esperando.
     registrarError("resultado/espera", error, { pedido: id });

@@ -52,10 +52,20 @@ export function detectarFormatoRechazado(b: Uint8Array): "heic" | "gif" | "svg_o
   return "desconocido";
 }
 
-// Primeros bytes en hexadecimal (máximo 12): sirven para diagnosticar el
-// formato y no revelan nada personal.
+// Primeros 8 bytes en hexadecimal: sirven para diagnosticar el formato.
+// No se registran si el archivo parece TEXTO (podría empezar con un nombre).
 function primerosBytes(b: Uint8Array): string {
-  return Array.from(b.subarray(0, 12), (x) => x.toString(16).padStart(2, "0")).join("");
+  return Array.from(b.subarray(0, 8), (x) => x.toString(16).padStart(2, "0")).join("");
+}
+function pareceTexto(b: Uint8Array): boolean {
+  const n = Math.min(b.length, 8);
+  if (n === 0) return false;
+  for (let i = 0; i < n; i++) {
+    const x = b[i];
+    // Tabulador, saltos de línea, ASCII imprimible o bytes de UTF-8 (acentos).
+    if (!(x === 9 || x === 10 || x === 13 || (x >= 32 && x < 127) || x >= 0x80)) return false;
+  }
+  return true;
 }
 
 // Tipo real según los primeros bytes ("firma" del formato), o null.
@@ -134,7 +144,7 @@ export async function subirFotoCon(deps: DependenciasFotos, formData: FormData):
     registrarInfo("admin/fotos/rechazada", {
       motivo: "formato",
       formato,
-      primeros_bytes: primerosBytes(bytes),
+      primeros_bytes: pareceTexto(bytes) ? "texto_omitido" : primerosBytes(bytes),
       bytes_total: bytes.length,
       producto: ids.id,
     });

@@ -96,7 +96,7 @@ export async function cancelarYReintentar(
   const { pedidoId, resultado } = await ejecutarCancelacion(formData);
   // Registro sin datos personales: id del pedido y resultado.
   if (pedidoId) registrarInfo("pendiente/reintentar", { pedido: pedidoId, resultado });
-  if (resultado === "cancelado" || resultado === "ya_cancelado" || resultado === "no_existe") {
+  if (resultado === "cancelado" || resultado === "ya_cancelado") {
     redirect("/checkout?aviso=reintentar");
   }
   return { resultado };

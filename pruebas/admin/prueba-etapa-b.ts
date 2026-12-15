@@ -111,9 +111,17 @@ async function main() {
     r = await subirFotoCon(x.d, fd({ id: PID, actualizado_en: FECHA, foto: archivo(HEIC, "image/heic", "IMG_1234 de Fernando.heic") }));
     console.info = ci;
     ok(!r.ok && /HEIC/.test(r.error) && !x.log.some((l) => l.startsWith("subir")), "HEIC (iPhone): rechazado con mensaje que explica cómo exportar a JPG");
-    ok(infos.length === 1 && infos[0].includes("formato=heic") && infos[0].includes("primeros_bytes=00000018667479706865") && infos[0].includes(`bytes_total=${HEIC.length}`)
+    ok(infos.length === 1 && infos[0].includes("formato=heic") && infos[0].includes("primeros_bytes=0000001866747970") && infos[0].includes(`bytes_total=${HEIC.length}`)
        && !infos[0].includes("IMG_1234") && !infos[0].includes("Fernando"),
        "registro del rechazo: formato, primeros bytes y tamaño, SIN nombre de archivo");
+  }
+  {
+    const infos: string[] = []; const ci = console.info; console.info = (...a) => infos.push(a.join(" "));
+    x = depsFotos();
+    r = await subirFotoCon(x.d, fd({ id: PID, actualizado_en: FECHA, foto: archivo(new Uint8Array(Buffer.from("Juan Pérez,5512345678,Calle 1")), "image/jpeg", "clientes.jpg") }));
+    console.info = ci;
+    ok(!r.ok && infos.length === 1 && infos[0].includes("primeros_bytes=texto_omitido") && !infos[0].includes("4a75616e"),
+      "archivo de texto (por ejemplo un CSV) rechazado: el registro NO guarda sus primeros bytes");
   }
   x = depsFotos();
   const grande = new Uint8Array(4 * 1024 * 1024 + 1); grande.set(JPG);

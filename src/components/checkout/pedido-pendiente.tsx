@@ -175,7 +175,7 @@ export function PagoEnProceso({
         Mercado Pago todavía lo está revisando. Tu pedido NO se prepara hasta que el pago se
         acredite. No vuelvas a pagar.{" "}
         {conCorreo
-          ? "Te avisaremos por correo cuando se acredite."
+          ? "Si se acredita, te enviaremos la confirmación por correo; si hubiera algún problema con tu pedido, te contactaremos."
           : "Revisa el estado de tu pedido más tarde."}
       </p>
       {enlace && (

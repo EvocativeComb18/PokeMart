@@ -80,8 +80,15 @@ begin
     perform set_config('role', 'none', true);
   exception when insufficient_privilege then v_n := v_n + 1; perform set_config('role', 'none', true);
   end;
-  r := r || case when v_n = 2 and (select estado from public.pedidos where id = v_pagado) = 'pagado'
-             then 'OK   ' else 'FALLA' end || ' 1. sin sesión y service_role: sin permiso y nada cambia (' || v_n || '/2)' || E'\n';
+  -- Además, que de verdad NO tengan el permiso (no solo que la función diga
+  -- no_autorizado, que usa el mismo código 42501).
+  if not has_function_privilege('anon', 'public.admin_cancelar_pedido_pagado(uuid,text)', 'execute')
+     and not has_function_privilege('service_role', 'public.admin_cancelar_pedido_pagado(uuid,text)', 'execute')
+     and has_function_privilege('authenticated', 'public.admin_cancelar_pedido_pagado(uuid,text)', 'execute') then
+    v_n := v_n + 10;
+  end if;
+  r := r || case when v_n = 12 and (select estado from public.pedidos where id = v_pagado) = 'pagado'
+             then 'OK   ' else 'FALLA' end || ' 1. sin sesión y service_role: sin permiso de ejecutar y nada cambia (' || v_n || '/12)' || E'\n';
 
   -- 2. Usuario con sesión que NO es admin: no_autorizado y nada cambia.
   perform set_config('request.jwt.claims', json_build_object('sub', v_otro, 'role', 'authenticated')::text, true);

@@ -119,6 +119,8 @@ export type PedidoPublico = {
   mpEstado: string | null;
   // Javi debe revisarlo (monto distinto, pago revertido...). Sin el motivo.
   requiereRevision: boolean;
+  // Hubo un cobro que confirmó el pedido (mp_pago_id). Sin el id.
+  pagoConfirmado: boolean;
   items: ItemPedido[];
 };
 
@@ -133,6 +135,7 @@ type FilaPedido = {
   mp_orden_id: string | null;
   mp_estado: string | null;
   requiere_revision: boolean;
+  mp_pago_id: string | null;
   pedido_items: {
     slug: string;
     nombre: string;
@@ -147,7 +150,7 @@ export async function obtenerPedidoPublico(pedidoId: string): Promise<PedidoPubl
   const { data, error } = await clienteServicio()
     .from("pedidos")
     .select(
-      "id, numero, estado, subtotal_centavos, envio_centavos, total_centavos, vence_en, mp_orden_id, mp_estado, requiere_revision, pedido_items (slug, nombre, tipo, cantidad, precio_unitario_centavos, subtotal_centavos)",
+      "id, numero, estado, subtotal_centavos, envio_centavos, total_centavos, vence_en, mp_orden_id, mp_estado, requiere_revision, mp_pago_id, pedido_items (slug, nombre, tipo, cantidad, precio_unitario_centavos, subtotal_centavos)",
     )
     .eq("id", pedidoId)
     .returns<FilaPedido[]>()
@@ -170,6 +173,7 @@ export async function obtenerPedidoPublico(pedidoId: string): Promise<PedidoPubl
     mpOrdenId: data.mp_orden_id,
     mpEstado: data.mp_estado,
     requiereRevision: data.requiere_revision === true,
+    pagoConfirmado: data.mp_pago_id !== null,
     items: [...data.pedido_items]
       .sort((a, b) => a.nombre.localeCompare(b.nombre, "es-MX"))
       .map((i) => ({

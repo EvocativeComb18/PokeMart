@@ -14,6 +14,7 @@ export type CasoResultado =
   | "sin_cargo" // Mercado Pago: falló, cancelada o expirada
   | "inactivo" // pedido cancelado (venció) sin un estado de orden concluyente
   | "en_proceso" // Mercado Pago está procesando el pago (processing / in_process)
+  | "cancelado_por_tienda" // pedido pagado que la tienda canceló (reembolso por Mercado Pago)
   | "confirmando"; // pendiente o sin poder consultar la orden
 
 // Resultados de confirmar_pago que dejan el pedido para que Javi lo revise.
@@ -32,7 +33,9 @@ const ORDEN_SIN_CARGO = new Set(["failed", "canceled", "expired"]);
 const ORDEN_EN_PROCESO = new Set(["processing", "in_process"]);
 
 export function casoResultado(
-  pedido: Pick<PedidoPublico, "estado" | "requiereRevision"> & { mpEstado?: string | null } | null,
+  pedido:
+    | (Pick<PedidoPublico, "estado" | "requiereRevision"> & { mpEstado?: string | null; pagoConfirmado?: boolean })
+    | null,
   proceso: ResultadoProceso | null,
 ): CasoResultado {
   if (!pedido) return "no_identificado";
@@ -42,6 +45,10 @@ export function casoResultado(
     pedido.requiereRevision || (proceso !== null && RESULTADOS_A_REVISION.has(proceso.estado));
 
   if (pagado && !enRevision) return "pagado";
+  // Cancelado DESPUÉS de que un cobro lo confirmó: lo canceló la tienda
+  // (admin_cancelar_pedido_pagado). Va antes de la regla de "cobrado" para no
+  // decir "lo estamos revisando" de un pedido ya cancelado.
+  if (pedido.estado === "cancelado" && pedido.pagoConfirmado === true) return "cancelado_por_tienda";
   // En revisión, o Mercado Pago ya cobró pero aquí no quedó pagado (dudoso).
   if (enRevision || (orden !== null && ORDEN_COBRADA.has(orden.status))) return "revision";
   if (orden !== null && ORDEN_SIN_CARGO.has(orden.status)) return "sin_cargo";

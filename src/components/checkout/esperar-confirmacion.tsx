@@ -42,6 +42,8 @@ export function EsperarConfirmacion({
 }) {
   const completar = puedeCompletar ? <CompletarSiFalta pedidoId={pedidoId} /> : null;
   const [vista, setVista] = useState<Vista>("confirmando");
+  // Si el pedido sigue sin pagar (lo dice el servidor en cada consulta).
+  const [siguePendiente, setSiguePendiente] = useState(true);
   const inicio = useRef(0);
   const ultimaMp = useRef(0);
 
@@ -74,6 +76,7 @@ export function EsperarConfirmacion({
         const r = await consultarEstadoPago(pedidoId, pedirMp);
         if (activo && r.caso !== "confirmando") {
           activo = false;
+          setSiguePendiente(r.pendiente === true);
           setVista(r.caso);
           return;
         }
@@ -122,10 +125,11 @@ export function EsperarConfirmacion({
     case "sin_cargo":
       return (
         <Mensaje titulo="El pago no se completó.">
-          No se hizo ningún cargo. Mercado Pago rechazó el pago o cerró la orden, así que ese
-          intento ya no se puede reanudar. Cancela este pedido y vuelve a intentarlo con tus
-          mismos productos.
-          <BotonCancelarYReintentar pedidoId={pedidoId} numero={numero} />
+          No se hizo ningún cargo.{" "}
+          {siguePendiente
+            ? "Mercado Pago rechazó el pago o cerró la orden, así que ese intento ya no se puede reanudar. Cancela este pedido y vuelve a intentarlo con tus mismos productos."
+            : "Las piezas de este pedido se liberaron; si quieres, vuelve a armar tu carrito."}
+          {siguePendiente && <BotonCancelarYReintentar pedidoId={pedidoId} numero={numero} />}
           {detalle}
           <Acciones carrito />
         </Mensaje>
@@ -160,6 +164,15 @@ export function EsperarConfirmacion({
           {detalle}
           <Acciones />
         </section>
+      );
+    case "cancelado_por_tienda":
+      return (
+        <Mensaje titulo="Tu pedido fue cancelado.">
+          La tienda canceló el pedido #{numero} y no se enviará. El reembolso de tu pago se hace a
+          través de Mercado Pago. No vuelvas a pagar este pedido.
+          {detalle}
+          <Acciones />
+        </Mensaje>
       );
     case "tiempo_agotado":
       return (

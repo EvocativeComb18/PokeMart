@@ -3,7 +3,6 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import { EsperarConfirmacion } from "@/components/checkout/esperar-confirmacion";
 import { Acciones, Mensaje } from "@/components/checkout/mensaje-resultado";
-import { CompletarSiFalta } from "@/components/checkout/completar-si-falta";
 import { BotonCancelarYReintentar, PagoEnProceso } from "@/components/checkout/pedido-pendiente";
 import { VaciarCarrito } from "@/components/checkout/vaciar-carrito";
 import { CONTENEDOR } from "@/components/contenedor";
@@ -138,7 +137,6 @@ async function Resultado({
     quedaTiempoParaPagar(pedido.venceEn) &&
     estadoOrden !== undefined &&
     (estadoOrden === "created" || estadoOrden === "action_required");
-  const completar = puedeCompletar ? <CompletarSiFalta pedidoId={pedido.id} /> : null;
 
   if (caso === "pagado") {
     return (
@@ -177,6 +175,17 @@ async function Resultado({
         )}
         {detalle}
         <Acciones carrito />
+      </Mensaje>
+    );
+  }
+
+  if (caso === "cancelado_por_tienda") {
+    return (
+      <Mensaje titulo="Tu pedido fue cancelado.">
+        La tienda canceló el pedido #{pedido.numero} y no se enviará. El reembolso de tu pago se
+        hace a través de Mercado Pago. No vuelvas a pagar este pedido.
+        {detalle}
+        <Acciones />
       </Mensaje>
     );
   }

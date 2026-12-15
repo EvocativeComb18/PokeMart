@@ -55,6 +55,10 @@ async function main() {
   ok(casoResultado(ped(null), proc("failed")) === "sin_cargo", "resultado: orden failed → sin_cargo (No se hizo ningún cargo)");
   ok(casoResultado(ped(null), proc("action_required")) === "confirmando", "resultado: action_required → confirmando");
   ok(casoResultado({ estado: "pagado", requiereRevision: false, mpEstado: "approved" }, proc("processed")) === "pagado", "resultado: pagado sigue igual");
+  ok(casoResultado({ estado: "cancelado", requiereRevision: false, mpEstado: "approved", pagoConfirmado: true }, proc("processed")) === "cancelado_por_tienda",
+    "resultado: pagado y luego cancelado por la tienda → cancelado_por_tienda (no \"lo estamos revisando\")");
+  ok(casoResultado({ estado: "cancelado", requiereRevision: true, mpEstado: "approved", pagoConfirmado: false }, proc("processed")) === "revision",
+    "resultado: pagado sin stock (cancelado sin cobro confirmado) sigue en revisión");
 
   // Cancelar con la orden ya cerrada en Mercado Pago (409 + failed): éxito.
   let locales = 0;
