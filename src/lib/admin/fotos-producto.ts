@@ -4,17 +4,22 @@
 //
 // Reglas:
 // 1. Admin primero (verificarAdmin), antes de leer el formulario.
-// 2. Archivo: máximo 5 MB; el tipo que declara el navegador debe ser JPG,
-//    PNG, WebP o AVIF Y coincidir con los PRIMEROS BYTES del archivo (no se
-//    confía en el nombre ni en el tipo declarado). Nunca SVG.
-// 3. Nombre en el bucket: uuid aleatorio + extensión del tipo detectado.
-//    El nombre del archivo del usuario no se usa para nada.
+// 2. Archivo: máximo 4 MB. El formato se decide SOLO por los PRIMEROS BYTES
+//    (JPG, PNG, WebP o AVIF). Se IGNORAN la extensión y el tipo que declara
+//    el navegador (un WebP llamado foto.jpg es un WebP). Nunca SVG ni nada
+//    que no sea imagen. Se sube con el content-type DETECTADO.
+// 3. Nombre en el bucket: uuid aleatorio + extensión del formato detectado
+//    (uuid.webp). El nombre del archivo del usuario no se usa para nada.
+// Si se rechaza un archivo, se registra el motivo SIN datos personales:
+// formato detectado, primeros bytes en hexadecimal y tamaño. Nunca el nombre
+// del archivo ni su contenido completo.
 // 4. La lista de fotos del producto se guarda solo si el producto no cambió
 //    desde que se abrió la página (updated_at). Si falla, se borra el
 //    archivo recién subido.
 // Mensajes fijos; nada del archivo ni de la base se muestra o se registra.
 
 import { esUuid } from "@/lib/carrito/reglas";
+import { registrarInfo } from "@/lib/registro";
 import { nombreFotoStorage, urlFotoStorage } from "@/lib/fotos";
 import type { ResultadoEscritura } from "./guardar-producto";
 import type { Admin } from "./guard";
@@ -26,12 +31,6 @@ export const MAX_BYTES_FOTO = 4 * 1024 * 1024;
 
 export type TipoImagen = "jpg" | "png" | "webp" | "avif";
 
-const TIPO_DECLARADO: Record<string, TipoImagen> = {
-  "image/jpeg": "jpg",
-  "image/png": "png",
-  "image/webp": "webp",
-  "image/avif": "avif",
-};
 export const CONTENT_TYPE: Record<TipoImagen, string> = {
   jpg: "image/jpeg",
   png: "image/png",
@@ -41,6 +40,22 @@ export const CONTENT_TYPE: Record<TipoImagen, string> = {
 
 function ascii(b: Uint8Array, desde: number, largo: number): string {
   return String.fromCharCode(...b.subarray(desde, desde + largo));
+}
+
+// Formatos conocidos que NO se aceptan, para un mensaje claro (y el registro).
+export function detectarFormatoRechazado(b: Uint8Array): "heic" | "gif" | "svg_o_texto" | "pdf" | "desconocido" {
+  if (b.length >= 12 && ascii(b, 4, 4) === "ftyp" && /^(heic|heix|hevc|heim|heis|mif1|msf1)$/.test(ascii(b, 8, 4))) return "heic";
+  if (b.length >= 6 && ascii(b, 0, 3) === "GIF") return "gif";
+  if (b.length >= 4 && ascii(b, 0, 4) === "%PDF") return "pdf";
+  const inicio = ascii(b, 0, Math.min(b.length, 64)).trimStart().toLowerCase();
+  if (inicio.startsWith("<")) return "svg_o_texto";
+  return "desconocido";
+}
+
+// Primeros bytes en hexadecimal (máximo 12): sirven para diagnosticar el
+// formato y no revelan nada personal.
+function primerosBytes(b: Uint8Array): string {
+  return Array.from(b.subarray(0, 12), (x) => x.toString(16).padStart(2, "0")).join("");
 }
 
 // Tipo real según los primeros bytes ("firma" del formato), o null.
@@ -76,8 +91,9 @@ const MENSAJES = {
   no_autorizado: "No autorizado.",
   datos: "No pudimos leer la solicitud. Recarga la página.",
   sin_archivo: "Elige una foto.",
-  grande: "La foto pesa más de 4 MB.",
-  tipo: "El archivo no es una imagen JPG, PNG, WebP o AVIF.",
+  grande: "La foto pesa más de 4 MB. Formatos aceptados: JPG, PNG, WebP o AVIF (máximo 4 MB).",
+  tipo: "Ese archivo no es una imagen aceptada. Formatos aceptados: JPG, PNG, WebP o AVIF (máximo 4 MB).",
+  heic: "Las fotos HEIC (iPhone) no se aceptan. Expórtala como JPG (o activa \"Más compatible\" en la cámara) y súbela de nuevo. Formatos aceptados: JPG, PNG, WebP o AVIF.",
   limite: `Máximo ${LIMITES_PRODUCTO.fotos} fotos por producto.`,
   no_existe: "Ese producto ya no existe.",
   cambio: "El producto cambió mientras lo editabas. Recarga la página y vuelve a intentar.",
@@ -104,14 +120,26 @@ export async function subirFotoCon(deps: DependenciasFotos, formData: FormData):
 
   const archivo = formData.get("foto");
   if (!archivo || typeof archivo === "string" || archivo.size === 0) return { ok: false, error: MENSAJES.sin_archivo };
-  if (archivo.size > MAX_BYTES_FOTO) return { ok: false, error: MENSAJES.grande };
+  if (archivo.size > MAX_BYTES_FOTO) {
+    registrarInfo("admin/fotos/rechazada", { motivo: "grande", bytes_total: archivo.size, producto: ids.id });
+    return { ok: false, error: MENSAJES.grande };
+  }
 
-  const declarado = TIPO_DECLARADO[archivo.type];
-  if (!declarado) return { ok: false, error: MENSAJES.tipo };
+  // Solo los primeros bytes deciden. La extensión y archivo.type se ignoran.
   const bytes = new Uint8Array(await archivo.arrayBuffer());
   if (bytes.length > MAX_BYTES_FOTO) return { ok: false, error: MENSAJES.grande };
   const real = detectarTipoImagen(bytes);
-  if (!real || real !== declarado) return { ok: false, error: MENSAJES.tipo };
+  if (!real) {
+    const formato = detectarFormatoRechazado(bytes);
+    registrarInfo("admin/fotos/rechazada", {
+      motivo: "formato",
+      formato,
+      primeros_bytes: primerosBytes(bytes),
+      bytes_total: bytes.length,
+      producto: ids.id,
+    });
+    return { ok: false, error: formato === "heic" ? MENSAJES.heic : MENSAJES.tipo };
+  }
 
   const producto = await deps.obtenerProducto(ids.id).catch(() => undefined);
   if (producto === undefined) return { ok: false, error: MENSAJES.error };

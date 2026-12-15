@@ -29,6 +29,9 @@ const AVIF = new Uint8Array([0, 0, 0, 0x1c, ...Buffer.from("ftypavif"), 0, 0, 0,
 const AVIF_COMPAT = new Uint8Array([0, 0, 0, 0x1c, ...Buffer.from("ftypmif1"), 0, 0, 0, 0, ...Buffer.from("mif1avifmiaf")]);
 const SVG = new Uint8Array(Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>'));
 const HTML = new Uint8Array(Buffer.from("<html><script>alert(1)</script></html>"));
+const HEIC = new Uint8Array([0, 0, 0, 0x18, ...Buffer.from("ftypheic"), 0, 0, 0, 0, ...Buffer.from("mif1heic")]);
+// JPEG en CMYK (Adobe): empieza igual (FF D8 FF) con un segmento APP14 "Adobe".
+const JPG_CMYK = new Uint8Array([0xff, 0xd8, 0xff, 0xee, 0, 0x0e, ...Buffer.from("Adobe"), 0, 0x64, 0, 0, 0, 0, 2]);
 
 function archivo(bytes: Uint8Array<ArrayBuffer> | Uint8Array, tipo: string, nombre = "../../etc/passwd.jpg"): File {
   return new File([new Uint8Array(bytes)], nombre, { type: tipo });
@@ -83,10 +86,35 @@ async function main() {
   ok(!r.ok && !x.log.some((l) => l.startsWith("subir")), "SVG declarado: rechazado");
   x = depsFotos();
   r = await subirFotoCon(x.d, fd({ id: PID, actualizado_en: FECHA, foto: archivo(SVG, "image/png", "x.png") }));
-  ok(!r.ok && !x.log.some((l) => l.startsWith("subir")), "SVG disfrazado de PNG (tipo declarado falso): rechazado por los bytes");
+  ok(!r.ok && /JPG, PNG, WebP o AVIF/.test(r.error) && !x.log.some((l) => l.startsWith("subir")), "SVG disfrazado de PNG: rechazado por los bytes y el mensaje dice los formatos aceptados");
   x = depsFotos();
-  r = await subirFotoCon(x.d, fd({ id: PID, actualizado_en: FECHA, foto: archivo(PNG, "image/jpeg") }));
-  ok(!r.ok && !x.log.some((l) => l.startsWith("subir")), "PNG declarado como JPEG: rechazado (deben coincidir)");
+  r = await subirFotoCon(x.d, fd({ id: PID, actualizado_en: FECHA, foto: archivo(HTML, "image/jpeg", "x.jpg") }));
+  ok(!r.ok && !x.log.some((l) => l.startsWith("subir")), "HTML con extensión .jpg: rechazado");
+  x = depsFotos();
+  r = await subirFotoCon(x.d, fd({ id: PID, actualizado_en: FECHA, foto: archivo(WEBP, "image/jpeg", "foto.jpg") }));
+  ok(r.ok && x.log.includes(`subir:${UUID}.webp:image/webp`), "WebP real con extensión .jpg: aceptado como uuid.webp con content-type image/webp");
+  x = depsFotos();
+  r = await subirFotoCon(x.d, fd({ id: PID, actualizado_en: FECHA, foto: archivo(WEBP, "image/png", "foto.png") }));
+  ok(r.ok && x.log.includes(`subir:${UUID}.webp:image/webp`), "WebP real con extensión .png: aceptado como uuid.webp con content-type image/webp");
+  x = depsFotos();
+  r = await subirFotoCon(x.d, fd({ id: PID, actualizado_en: FECHA, foto: archivo(PNG, "image/jpeg", "foto.jpg") }));
+  ok(r.ok && x.log.includes(`subir:${UUID}.png:image/png`), "PNG con extensión .jpg: aceptado como uuid.png");
+  x = depsFotos();
+  r = await subirFotoCon(x.d, fd({ id: PID, actualizado_en: FECHA, foto: archivo(WEBP, "", "sin-tipo") }));
+  ok(r.ok && x.log.includes(`subir:${UUID}.webp:image/webp`), "WebP sin tipo declarado por el navegador: aceptado");
+  x = depsFotos();
+  r = await subirFotoCon(x.d, fd({ id: PID, actualizado_en: FECHA, foto: archivo(JPG_CMYK, "image/jpeg") }));
+  ok(r.ok && x.log.includes(`subir:${UUID}.jpg:image/jpeg`), "JPG en CMYK: aceptado como JPG");
+  {
+    const infos: string[] = []; const ci = console.info; console.info = (...a) => infos.push(a.join(" "));
+    x = depsFotos();
+    r = await subirFotoCon(x.d, fd({ id: PID, actualizado_en: FECHA, foto: archivo(HEIC, "image/heic", "IMG_1234 de Fernando.heic") }));
+    console.info = ci;
+    ok(!r.ok && /HEIC/.test(r.error) && !x.log.some((l) => l.startsWith("subir")), "HEIC (iPhone): rechazado con mensaje que explica cómo exportar a JPG");
+    ok(infos.length === 1 && infos[0].includes("formato=heic") && infos[0].includes("primeros_bytes=00000018667479706865") && infos[0].includes(`bytes_total=${HEIC.length}`)
+       && !infos[0].includes("IMG_1234") && !infos[0].includes("Fernando"),
+       "registro del rechazo: formato, primeros bytes y tamaño, SIN nombre de archivo");
+  }
   x = depsFotos();
   const grande = new Uint8Array(4 * 1024 * 1024 + 1); grande.set(JPG);
   r = await subirFotoCon(x.d, fd({ id: PID, actualizado_en: FECHA, foto: archivo(grande, "image/jpeg") }));
