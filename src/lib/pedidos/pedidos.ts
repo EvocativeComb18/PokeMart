@@ -238,20 +238,30 @@ export async function confirmarPago(datos: {
 // ya no se ofrece pagar.
 const ADELANTO_ORDEN_MS = 120_000;
 export const MARGEN_PENDIENTE_MS = ADELANTO_ORDEN_MS + 60_000;
-// Último estado visto de un pago que se está procesando: no se invita a
-// pagar otra vez ni se dice "sin pagar".
-const PAGO_EN_CURSO = new Set(["processing", "in_process"]);
+// Qué se puede hacer con el pedido pendiente, según el ÚLTIMO estado de la
+// orden de Mercado Pago guardado en la base (mp_estado, que pone
+// confirmar_pago al consultar la orden). Se decide por ese dato, no por
+// suposición:
+// - "en_proceso" (processing / in_process): el pago se está procesando. NO
+//   se ofrece pagar otra vez ni cancelar; se explica y se enlaza al estado.
+// - "rechazado" (failed / canceled / expired): esa orden ya no se puede
+//   pagar. Se ofrece "Cancelar y volver a intentar".
+// - "pagable" (sin estado, created, action_required...): "Completar pago"
+//   con el enlace guardado, si le queda tiempo y el enlace es válido.
+export const MP_EN_PROCESO = new Set(["processing", "in_process"]);
+export const MP_CERRADA = new Set(["failed", "canceled", "expired"]);
 
-export type PedidoPendiente = {
-  id: string;
-  numero: number;
-  venceEn: string;
-  // Minutos completos que le quedan a la orden de Mercado Pago (mínimo 1).
-  minutos: number;
-  ordenId: string;
-  // Enlace de pago guardado, revisado otra vez con la regla de la base.
-  checkoutUrl: string;
-};
+type BasePendiente = { id: string; numero: number; venceEn: string; mpEstado: string | null };
+export type PedidoPendiente =
+  | (BasePendiente & {
+      situacion: "pagable";
+      // Minutos completos que le quedan a la orden de Mercado Pago (mínimo 1).
+      minutos: number;
+      ordenId: string;
+      // Enlace de pago guardado, revisado otra vez con la regla de la base.
+      checkoutUrl: string;
+    })
+  | (BasePendiente & { situacion: "rechazado" | "en_proceso" });
 
 type FilaPendiente = {
   id: string;
@@ -279,16 +289,22 @@ async function leerPendiente(pedidoId: string): Promise<FilaPendiente | null> {
   return data ?? null;
 }
 
-function comoPendiente(fila: FilaPendiente | null, ahoraMs: number): PedidoPendiente | null {
+export function comoPendiente(
+  fila: Pick<FilaPendiente, "id" | "numero" | "estado" | "vence_en" | "mp_orden_id" | "mp_checkout_url" | "mp_estado"> | null,
+  ahoraMs: number,
+): PedidoPendiente | null {
   if (!fila || fila.estado !== "pendiente_pago") return null;
+  const base = { id: fila.id, numero: fila.numero, venceEn: fila.vence_en, mpEstado: fila.mp_estado };
+  // Estos dos se muestran mientras el pedido siga pendiente, aunque esté
+  // por vencer (cancelar siempre se puede; en proceso hay que explicarlo).
+  if (fila.mp_estado && MP_EN_PROCESO.has(fila.mp_estado)) return { ...base, situacion: "en_proceso" };
+  if (fila.mp_estado && MP_CERRADA.has(fila.mp_estado)) return { ...base, situacion: "rechazado" };
   const restante = Date.parse(fila.vence_en) - ahoraMs;
   if (!Number.isFinite(restante) || restante <= MARGEN_PENDIENTE_MS) return null;
   if (!fila.mp_orden_id || !esUrlCheckoutMp(fila.mp_checkout_url)) return null;
-  if (fila.mp_estado && PAGO_EN_CURSO.has(fila.mp_estado)) return null;
   return {
-    id: fila.id,
-    numero: fila.numero,
-    venceEn: fila.vence_en,
+    ...base,
+    situacion: "pagable",
     minutos: Math.max(1, Math.floor((restante - ADELANTO_ORDEN_MS) / 60_000)),
     ordenId: fila.mp_orden_id,
     checkoutUrl: fila.mp_checkout_url,

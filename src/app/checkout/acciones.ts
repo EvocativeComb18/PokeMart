@@ -165,12 +165,22 @@ async function mensajeLimite(
     const propio = pedidoId
       ? await obtenerPedidoPendienteDeContacto(pedidoId, contacto, Date.now())
       : null;
-    if (propio) {
+    if (propio?.situacion === "pagable") {
       return {
         error: `Ya tienes un pedido sin pagar (#${propio.numero}). Vence en ${propio.minutos} ${
           propio.minutos === 1 ? "minuto" : "minutos"
         }. Págalo o espera a que venza.`,
         pendiente: { pedidoId: propio.id, numero: propio.numero },
+      };
+    }
+    if (propio?.situacion === "en_proceso") {
+      return {
+        error: `El pago de tu pedido #${propio.numero} está en proceso. No vuelvas a pagar: revisa su estado en tu carrito.`,
+      };
+    }
+    if (propio?.situacion === "rechazado") {
+      return {
+        error: `El pago de tu pedido #${propio.numero} no se completó. Cancélalo desde tu carrito ("Cancelar y volver a intentar") y vuelve a pagar.`,
       };
     }
   } catch (error) {

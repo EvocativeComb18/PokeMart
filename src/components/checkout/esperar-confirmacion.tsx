@@ -14,6 +14,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { consultarEstadoPago } from "@/app/checkout/resultado/acciones";
 import type { CasoResultado } from "@/lib/mercadopago/caso-resultado";
 import { CompletarSiFalta } from "./completar-si-falta";
+import { BotonCancelarYReintentar, PagoEnProceso } from "./pedido-pendiente";
 import { Acciones, Mensaje } from "./mensaje-resultado";
 import { VaciarCarrito } from "./vaciar-carrito";
 
@@ -21,7 +22,8 @@ const CADA_MS = 4_000;
 const MP_CADA_MS = 18_000;
 const DURACION_MS = 120_000;
 
-type Vista = CasoResultado | "en_proceso";
+// tiempo_agotado: pasaron ~2 minutos sin una respuesta concluyente.
+type Vista = CasoResultado | "tiempo_agotado";
 
 export function EsperarConfirmacion({
   pedidoId,
@@ -62,7 +64,7 @@ export function EsperarConfirmacion({
       if (!activo || enCurso || document.visibilityState !== "visible") return;
       if (Date.now() - inicio.current >= DURACION_MS) {
         activo = false;
-        setVista("en_proceso");
+        setVista("tiempo_agotado");
         return;
       }
       enCurso = true;
@@ -120,7 +122,10 @@ export function EsperarConfirmacion({
     case "sin_cargo":
       return (
         <Mensaje titulo="El pago no se completó.">
-          No se hizo ningún cargo. Puedes volver a intentarlo desde tu carrito.
+          No se hizo ningún cargo. Mercado Pago rechazó el pago o cerró la orden, así que ese
+          intento ya no se puede reanudar. Cancela este pedido y vuelve a intentarlo con tus
+          mismos productos.
+          <BotonCancelarYReintentar pedidoId={pedidoId} numero={numero} />
           {detalle}
           <Acciones carrito />
         </Mensaje>
@@ -143,12 +148,31 @@ export function EsperarConfirmacion({
         </Mensaje>
       );
     case "en_proceso":
+      // Mercado Pago dijo que el pago se está procesando: nunca "Completar pago".
       return (
-        <Mensaje titulo="Tu pago está en proceso.">
+        <section className="max-w-[640px]">
+          <h1 className="text-[clamp(28px,4vw,40px)] leading-[1.15] font-bold tracking-[-0.02em]">
+            Tu pago está en proceso.
+          </h1>
+          <div className="mt-4 text-[17px] leading-relaxed">
+            <PagoEnProceso pedidoId={pedidoId} numero={numero} conCorreo={conCorreo} />
+          </div>
+          {detalle}
+          <Acciones />
+        </section>
+      );
+    case "tiempo_agotado":
+      return (
+        <Mensaje titulo="Todavía no vemos tu pago confirmado.">
+          Si ya pagaste, no vuelvas a pagar: puede tardar unos minutos.{" "}
           {conCorreo
             ? "Si se acredita, te enviaremos la confirmación por correo."
-            : "Si se acredita, aparecerá como pagado al volver a abrir esta página."}{" "}
-          Tu pedido es el #{numero}; no vuelvas a pagar.
+            : "Vuelve a abrir esta página más tarde para ver el estado."}{" "}
+          Tu pedido es el #{numero}.{" "}
+          <a href={`/checkout/resultado?pedido=${pedidoId}`} className="text-accent hover:underline">
+            Ver el estado de mi pedido
+          </a>
+          {completar}
           {detalle}
           <Acciones />
         </Mensaje>

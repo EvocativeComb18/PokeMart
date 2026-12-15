@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { EsperarConfirmacion } from "@/components/checkout/esperar-confirmacion";
 import { Acciones, Mensaje } from "@/components/checkout/mensaje-resultado";
 import { CompletarSiFalta } from "@/components/checkout/completar-si-falta";
+import { BotonCancelarYReintentar, PagoEnProceso } from "@/components/checkout/pedido-pendiente";
 import { VaciarCarrito } from "@/components/checkout/vaciar-carrito";
 import { CONTENEDOR } from "@/components/contenedor";
 import { formatoMXN } from "@/lib/dinero";
@@ -169,12 +170,34 @@ async function Resultado({
       <Mensaje titulo="El pago no se completó.">
         No se hizo ningún cargo.{" "}
         {pedido.estado === "pendiente_pago"
-          ? "Tus piezas quedan apartadas unos minutos; puedes volver a intentarlo desde tu carrito."
+          ? "Mercado Pago rechazó el pago o cerró la orden, así que ese intento ya no se puede reanudar. Cancela este pedido y vuelve a intentarlo con tus mismos productos."
           : "Las piezas de este pedido se liberaron; si quieres, vuelve a armar tu carrito."}
-        {completar}
+        {pedido.estado === "pendiente_pago" && mostrarDetalle && (
+          <BotonCancelarYReintentar pedidoId={pedido.id} numero={pedido.numero} />
+        )}
         {detalle}
         <Acciones carrito />
       </Mensaje>
+    );
+  }
+
+  if (caso === "en_proceso") {
+    return (
+      <section className="max-w-[640px]">
+        <h1 className="text-[clamp(28px,4vw,40px)] leading-[1.15] font-bold tracking-[-0.02em]">
+          Tu pago está en proceso.
+        </h1>
+        <div className="mt-4 text-[17px] leading-relaxed">
+          <PagoEnProceso
+            pedidoId={pedido.id}
+            numero={pedido.numero}
+            conCorreo={correoConfigurado()}
+            enlace={mostrarDetalle}
+          />
+        </div>
+        {detalle}
+        <Acciones />
+      </section>
     );
   }
 

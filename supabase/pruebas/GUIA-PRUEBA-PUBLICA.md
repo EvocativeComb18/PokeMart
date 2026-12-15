@@ -125,18 +125,33 @@ terminal**. Copia las líneas que se pidan.
    - `[correo/pago] pedido=... resultado=enviado`.
    - No debe salir `firma_invalida`, `codigo=` ni `http=`.
 
-### B. Rechazado y reintento
+### B. Rechazado y volver a intentar
+Corregido el 2026-12-15: en la prueba del 14 de diciembre Mercado Pago **no**
+dejó reintentar en el mismo checkout después del rechazo (con la API de
+Orders, un cobro rechazado cierra la orden). Lo que antes decía esta guía
+("deja intentar con otra tarjeta") estaba mal.
+
 1. Nuevo pedido → en Mercado Pago paga con titular `OTHE`.
-2. **Esperado:** Mercado Pago muestra el rechazo y deja intentar con otra
-   tarjeta. Intenta de nuevo con `APRO` → aprobado → regreso a "¡Gracias!".
-3. Variante: tras el rechazo, en vez de reintentar ahí, **regresa a la
-   tienda** (botón de volver de Mercado Pago o abre `/carrito`):
-   - En /carrito debe salir "Tienes un pedido sin pagar (#N). Vence en X
-     minutos." con **Completar pago** y **Cancelar pedido**.
-   - **Completar pago** debe llevarte al mismo checkout de Mercado Pago.
-     Paga con `APRO`.
-4. **Terminal:** primero `confirmar_pago=no_aprobado` (si el aviso del
-   rechazo llega), luego **un** `confirmar_pago=pagado`.
+2. **Esperado en Mercado Pago:** muestra el rechazo. Si te deja intentar con
+   otra tarjeta, anótalo (sería distinto a lo que vimos) y sigue en el paso 3.
+3. **Regresa a la tienda** (botón de volver de Mercado Pago o abre `/carrito`):
+   - En /carrito debe salir **"El pago de tu pedido #N no se completó."** con
+     el botón **"Cancelar y volver a intentar"**. **No** debe salir
+     "Completar pago".
+   - Si en cambio sale "Tienes un pedido sin pagar… Completar pago", el aviso
+     de rechazo aún no llegó (`mp_estado` sigue vacío): abre
+     `/checkout/resultado?pedido=<id>` una vez para que la tienda consulte la
+     orden, y vuelve a /carrito.
+4. Pulsa **Cancelar y volver a intentar**.
+   - **Esperado:** te lleva a `/checkout` con "Cancelamos tu pedido anterior
+     y liberamos sus piezas. Tu carrito sigue igual…" y tus productos siguen
+     en el carrito.
+   - Haz un pedido nuevo y paga con `APRO` → "¡Gracias!".
+5. **Terminal** (cópiame estas líneas; no tienen datos personales):
+   - `[pagos/diagnostico] … status=… status_detail=… confirmar_pago=no_aprobado`
+     → **anota `status` y `status_detail`** (esperamos `status=failed`);
+   - `[pendiente/reintentar] pedido=… resultado=cancelado`;
+   - después, **un** `confirmar_pago=pagado` para el pedido nuevo.
 
 ### C. Abandono, aviso y cancelar
 1. Nuevo pedido → en Mercado Pago **cierra la pestaña** sin pagar.
@@ -211,6 +226,11 @@ Cualquier otra cosa (`pagado` dos veces, `monto_distinto`, `orden_distinta`,
 - **Los botones (Completar pago, Cancelar, Ir a pagar) no hacen nada o salen
   errores de "Server Action" / "origin"** → copia el error del terminal; agrego
   el túnel a `serverActions.allowedOrigins` (solo desarrollo).
+- **Pago en proceso:** si un pago queda "en proceso" (por ejemplo, con
+  titular `CONT`), /carrito y la página de resultado deben decir que está
+  en proceso, que el pedido no se prepara hasta que se acredite y que no
+  pagues otra vez, con el enlace "Ver el estado de mi pedido". **Nunca**
+  debe salir "Completar pago".
 - **Pagos en efectivo:** en el checkout de Mercado Pago **no** deben aparecer
   OXXO ni pago en cajero. Si aparecen, avísame: los términos dicen que no se
   aceptan.

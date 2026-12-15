@@ -3,9 +3,14 @@
 // Piezas del pedido pendiente en el navegador:
 // - BotonCompletarPago: manda a pagar el pedido al enlace GUARDADO en la base
 //   (lo decide el servidor; aquí solo viaja el uuid).
-// - AvisoPedidoPendienteCliente: el aviso "Tienes un pedido sin pagar" con
-//   Completar pago y Cancelar pedido. Los datos (número y minutos) los manda
-//   el servidor. El mensaje de la cancelación se queda visible aunque el
+// - AvisoPedidoPendienteCliente: el aviso del pedido pendiente. El servidor
+//   decide la situación con el mp_estado guardado:
+//   · pagable: "Completar pago" y "Cancelar pedido";
+//   · rechazado (failed/canceled/expired): mensaje y "Cancelar y volver a
+//     intentar" (cancela y regresa a /checkout con el carrito intacto);
+//   · en_proceso: explica que el pago se está procesando, que el pedido no
+//     se prepara hasta que se acredite y que no pague otra vez; solo un
+//     enlace al estado (nunca "Completar pago"). El mensaje de la cancelación se queda visible aunque el
 //   aviso ya no tenga pedido (el servidor vuelve a pintar la página al borrar
 //   la cookie).
 
@@ -13,6 +18,7 @@ import Link from "next/link";
 import { useActionState, useState } from "react";
 import {
   cancelarPedido,
+  cancelarYReintentar,
   completarPago,
   type EstadoCancelar,
   type EstadoCompletar,
@@ -40,7 +46,9 @@ export function BotonCompletarPago({ pedidoId }: { pedidoId: string }) {
   );
 }
 
-export type DatosAviso = { pedidoId: string; numero: number; minutos: number };
+export type DatosAviso =
+  | { situacion: "pagable"; pedidoId: string; numero: number; minutos: number }
+  | { situacion: "rechazado" | "en_proceso"; pedidoId: string; numero: number; conCorreo: boolean };
 
 function textoCancelacion(
   resultado: NonNullable<EstadoCancelar["resultado"]>,
@@ -68,6 +76,7 @@ function textoCancelacion(
 
 export function AvisoPedidoPendienteCliente({ datos }: { datos: DatosAviso | null }) {
   const [estado, enviar, enviando] = useActionState<EstadoCancelar, FormData>(cancelarPedido, {});
+  const [estadoReintento, reintentar, reintentando] = useActionState<EstadoCancelar, FormData>(cancelarYReintentar, {});
   // El último pedido mostrado, para el mensaje aunque el aviso ya no tenga datos.
   const [ultimo, setUltimo] = useState(datos);
   if (datos && datos.pedidoId !== ultimo?.pedidoId) setUltimo(datos);
@@ -87,7 +96,29 @@ export function AvisoPedidoPendienteCliente({ datos }: { datos: DatosAviso | nul
       aria-label="Pedido sin pagar"
       className="mt-6 rounded-[22px] border border-accent/30 bg-accent/10 p-5 text-[15px]"
     >
-      {datos && (
+      {datos?.situacion === "en_proceso" && <PagoEnProceso pedidoId={datos.pedidoId} numero={datos.numero} conCorreo={datos.conCorreo} />}
+      {datos?.situacion === "rechazado" && (
+        <>
+          <p className="text-[17px] font-semibold">El pago de tu pedido #{datos.numero} no se completó.</p>
+          <p className="mt-1 text-[#c7c7cc]">
+            Mercado Pago rechazó el pago o cerró la orden, así que ese intento ya no se puede
+            reanudar. No se hizo ningún cargo. Cancela este pedido y vuelve a intentarlo con tus
+            mismos productos.
+          </p>
+          <form action={reintentar} className="mt-4">
+            <input type="hidden" name="pedido" value={datos.pedidoId} />
+            <button type="submit" disabled={reintentando} className={BOTON_PRINCIPAL}>
+              {reintentando ? "Cancelando…" : "Cancelar y volver a intentar"}
+            </button>
+          </form>
+          {estadoReintento.resultado && (
+            <p role="status" className="mt-3">
+              {textoCancelacion(estadoReintento.resultado, datos.numero)}
+            </p>
+          )}
+        </>
+      )}
+      {datos?.situacion === "pagable" && (
         <>
           <p className="text-[17px] font-semibold">
             Tienes un pedido sin pagar (#{datos.numero}). Vence en {datos.minutos}{" "}
@@ -121,5 +152,59 @@ export function AvisoPedidoPendienteCliente({ datos }: { datos: DatosAviso | nul
         </p>
       )}
     </section>
+  );
+}
+
+// Pago en proceso: nunca "Completar pago" ni "Cancelar". Lo usan el aviso de
+// /carrito y /checkout y la página de resultado.
+export function PagoEnProceso({
+  pedidoId,
+  numero,
+  conCorreo,
+  enlace = true,
+}: {
+  pedidoId: string;
+  numero: number;
+  conCorreo: boolean;
+  enlace?: boolean;
+}) {
+  return (
+    <div role="status">
+      <p className="text-[17px] font-semibold">El pago de tu pedido #{numero} está en proceso.</p>
+      <p className="mt-1 text-[#c7c7cc]">
+        Mercado Pago todavía lo está revisando. Tu pedido NO se prepara hasta que el pago se
+        acredite. No vuelvas a pagar.{" "}
+        {conCorreo
+          ? "Te avisaremos por correo cuando se acredite."
+          : "Revisa el estado de tu pedido más tarde."}
+      </p>
+      {enlace && (
+        <Link
+          href={`/checkout/resultado?pedido=${pedidoId}`}
+          className="mt-3 inline-block text-accent hover:underline"
+        >
+          Ver el estado de mi pedido
+        </Link>
+      )}
+    </div>
+  );
+}
+
+// "Cancelar y volver a intentar" suelto (página de resultado). El servidor
+// exige que el pedido sea el de la cookie de este navegador.
+export function BotonCancelarYReintentar({ pedidoId, numero }: { pedidoId: string; numero: number }) {
+  const [estado, enviar, enviando] = useActionState<EstadoCancelar, FormData>(cancelarYReintentar, {});
+  return (
+    <form action={enviar} className="mt-6">
+      <input type="hidden" name="pedido" value={pedidoId} />
+      <button type="submit" disabled={enviando} className={BOTON_PRINCIPAL}>
+        {enviando ? "Cancelando…" : "Cancelar y volver a intentar"}
+      </button>
+      {estado.resultado && (
+        <p role="status" className="mt-3 text-[15px]">
+          {textoCancelacion(estado.resultado, numero)}
+        </p>
+      )}
+    </form>
   );
 }
