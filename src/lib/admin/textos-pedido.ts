@@ -12,6 +12,8 @@ export const ETIQUETA_EVENTO: Record<string, string> = {
   revision_resuelta: "Revisión resuelta",
   guia_corregida: "Guía corregida",
   pedido_cancelado: "Pedido cancelado por admin",
+  // 0011 (sin aplicar todavía): por admin o por la depuración automática.
+  datos_anonimizados: "Datos personales anonimizados",
 };
 
 // Qué hacer según el motivo (motivo_revision empieza con una de estas claves).
