@@ -1,6 +1,6 @@
 import "server-only";
 
-// Cookie "pokemart_pedido": recuerda en ESTE navegador el último pedido que
+// Cookie del pedido pendiente (nombre en nombre-cookie.ts): recuerda en ESTE navegador el último pedido que
 // se mandó a pagar, para el aviso "Tienes un pedido sin pagar" en /carrito y
 // /checkout y para cancelar.
 //
@@ -12,12 +12,15 @@ import "server-only";
 
 import { cookies } from "next/headers";
 import { esUuid } from "@/lib/carrito/reglas";
+import { COOKIE_PEDIDO, COOKIE_PEDIDO_ANTERIOR } from "./nombre-cookie";
 
-export const COOKIE_PEDIDO = "pokemart_pedido";
+export { COOKIE_PEDIDO };
 const DURACION_S = 60 * 60;
 
 export async function guardarCookiePedido(pedidoId: string): Promise<void> {
-  (await cookies()).set(COOKIE_PEDIDO, pedidoId, {
+  const almacen = await cookies();
+  if (almacen.has(COOKIE_PEDIDO_ANTERIOR)) almacen.delete(COOKIE_PEDIDO_ANTERIOR);
+  almacen.set(COOKIE_PEDIDO, pedidoId, {
     httpOnly: true,
     sameSite: "lax",
     secure: process.env.NODE_ENV === "production",
@@ -28,10 +31,14 @@ export async function guardarCookiePedido(pedidoId: string): Promise<void> {
 
 // uuid en minúsculas, o null si no hay cookie o no es un uuid.
 export async function leerCookiePedido(): Promise<string | null> {
-  const valor = (await cookies()).get(COOKIE_PEDIDO)?.value?.toLowerCase();
+  const almacen = await cookies();
+  // La anterior solo si no hay nueva (pedidos hechos antes del cambio de nombre).
+  const valor = (almacen.get(COOKIE_PEDIDO) ?? almacen.get(COOKIE_PEDIDO_ANTERIOR))?.value?.toLowerCase();
   return valor && esUuid(valor) ? valor : null;
 }
 
 export async function borrarCookiePedido(): Promise<void> {
-  (await cookies()).delete(COOKIE_PEDIDO);
+  const almacen = await cookies();
+  almacen.delete(COOKIE_PEDIDO);
+  if (almacen.has(COOKIE_PEDIDO_ANTERIOR)) almacen.delete(COOKIE_PEDIDO_ANTERIOR);
 }

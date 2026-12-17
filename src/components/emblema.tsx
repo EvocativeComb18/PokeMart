@@ -1,18 +1,23 @@
-// Emblema ORIGINAL de PokeMart: una carta coleccionable genérica (esquinas
+import { MARCA } from "@/config/marca";
+
+// Emblema ORIGINAL de la tienda: una carta coleccionable genérica (esquinas
 // redondeadas, ligeramente inclinada) con el degradado del color de acento y
-// una "P" blanca. No usa ni imita logotipos, símbolos, personajes ni arte de
-// Pokémon o Nintendo.
+// una letra blanca. No usa ni imita logotipos, símbolos, personajes ni arte de
+// Pokémon o Nintendo. Si cambia el nombre de la tienda (src/config/marca.ts),
+// revisa si la letra del dibujo sigue teniendo sentido (docs/renombrar-tienda.md).
 //
-// Es decorativo (aria-hidden): el nombre accesible lo da el enlace que lo
-// contiene. Solo se mueve al pasar el mouse y únicamente si la persona no
-// pidió reducir el movimiento (motion-safe).
-export function Emblema({ className = "" }: { className?: string }) {
+// Nombre accesible: por omisión es decorativo (aria-hidden), porque en la
+// barra el nombre lo da el enlace que lo contiene. Con `conNombre`, el emblema
+// solo se anuncia como imagen con el nombre de la tienda (MARCA.nombre).
+// Solo se mueve al pasar el mouse y únicamente si la persona no pidió reducir
+// el movimiento (motion-safe).
+export function Emblema({ className = "", conNombre = false }: { className?: string; conNombre?: boolean }) {
   return (
     <svg
       viewBox="0 0 24 24"
       width="22"
       height="22"
-      aria-hidden="true"
+      {...(conNombre ? { role: "img", "aria-label": MARCA.nombre } : { "aria-hidden": true })}
       focusable="false"
       className={`shrink-0 -rotate-8 motion-safe:transition-transform motion-safe:duration-200 motion-safe:group-hover:-rotate-2 ${className}`}
     >

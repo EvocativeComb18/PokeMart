@@ -6,7 +6,7 @@ import "server-only";
 // Variables (en .env.local; ver .env.example):
 // - RESEND_API_KEY     : llave de Resend. Solo viaja en el header
 //                        Authorization hacia api.resend.com. Nunca se registra.
-// - CORREO_REMITENTE   : por ejemplo "PokeMart <onboarding@resend.dev>".
+// - CORREO_REMITENTE   : por ejemplo "Mi Tienda <onboarding@resend.dev>" (el nombre visible debe coincidir con src/config/marca.ts).
 // - CORREO_REDIRIGIR_A : SOLO fuera de producción. Manda todos los correos a
 //                        esa dirección (el comprador de prueba de Mercado Pago
 //                        tiene un correo inventado). Se ignora en producción

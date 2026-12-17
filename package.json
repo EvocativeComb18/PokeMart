@@ -4,10 +4,12 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
+    "prebuild": "node pruebas/correr.cjs pruebas/prelanzamiento.ts",
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "typecheck": "next typegen && tsc --noEmit"
+    "typecheck": "next typegen && tsc --noEmit",
+    "prelanzamiento": "node pruebas/correr.cjs pruebas/prelanzamiento.ts --estricto"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",

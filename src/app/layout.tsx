@@ -1,29 +1,39 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
+import { MARCA, urlPublicaSitio } from "@/config/marca";
 import "./globals.css";
 
 function urlBase(): URL | undefined {
-  try {
-    return new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "");
-  } catch {
-    return undefined;
-  }
+  const url = urlPublicaSitio();
+  return url ? new URL(url) : undefined;
 }
 
-const DESCRIPCION =
-  "Cartas sueltas y productos sellados de Pokémon con su estado de conservación. Envío a todo México. Tienda independiente.";
+// Nombre, lema y descripción: src/config/marca.ts.
+const TITULO = `${MARCA.nombre} | ${MARCA.lema}`;
 
 export const metadata: Metadata = {
   metadataBase: urlBase(),
-  title: "PokeMart | Cartas y productos Pokémon",
-  description: DESCRIPCION,
+  title: TITULO,
+  description: MARCA.descripcion,
+  applicationName: MARCA.nombre,
   openGraph: {
     type: "website",
     locale: "es_MX",
-    siteName: "PokeMart",
-    title: "PokeMart | Cartas y productos Pokémon",
-    description: DESCRIPCION,
+    siteName: MARCA.nombre,
+    title: TITULO,
+    description: MARCA.descripcion,
   },
   twitter: { card: "summary" },
+};
+
+// Celular: ancho del dispositivo y escala inicial 1 (Next ya lo pone por
+// omisión; se deja explícito). NO se bloquea el zoom (maximumScale /
+// userScalable): impedirlo es una barrera de accesibilidad. iOS no hace zoom
+// al enfocar un campo porque todos los campos usan letra de 16 px o más.
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  themeColor: "#000000",
+  colorScheme: "dark",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

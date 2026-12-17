@@ -113,9 +113,10 @@ export function FormularioCheckout({ conCorreo }: { conCorreo: boolean }) {
 
           <fieldset className="space-y-4">
             <legend className="text-[21px] font-semibold">Contacto</legend>
-            <CampoTexto campo="nombre" etiqueta="Nombre completo" autoComplete="name"
+            <CampoTexto campo="nombre" etiqueta="Nombre completo" autoComplete="name" autoCapitalize="words"
               maxLength={LARGOS.nombre[1]} valor={valores.nombre} error={errores.nombre} />
             <CampoTexto campo="email" etiqueta="Correo electrónico" tipo="email" autoComplete="email"
+              inputMode="email" autoCapitalize="none" sinCorrector
               maxLength={LARGOS.email[1]} valor={valores.email} error={errores.email}
               ayuda={
               conCorreo
@@ -135,7 +136,7 @@ export function FormularioCheckout({ conCorreo }: { conCorreo: boolean }) {
               maxLength={LARGOS.colonia[1]} valor={valores.colonia} error={errores.colonia} />
             <div className="grid gap-4 sm:grid-cols-2">
               <CampoTexto campo="codigo_postal" etiqueta="Código postal" autoComplete="postal-code"
-                inputMode="numeric" maxLength={5} valor={valores.codigo_postal} error={errores.codigo_postal} />
+                inputMode="numeric" patron="[0-9]{5}" sinCorrector maxLength={5} valor={valores.codigo_postal} error={errores.codigo_postal} />
               <CampoTexto campo="ciudad" etiqueta="Ciudad o municipio" autoComplete="address-level2"
                 maxLength={LARGOS.ciudad[1]} valor={valores.ciudad} error={errores.ciudad} />
             </div>
@@ -174,14 +175,15 @@ export function FormularioCheckout({ conCorreo }: { conCorreo: boolean }) {
           </fieldset>
 
           <div>
-            <label className="flex items-start gap-3 text-[15px]">
+            {/* Toda la etiqueta es área táctil (44 px de alto como mínimo). */}
+            <label className="flex min-h-11 items-start gap-3 py-1 text-[15px]">
               <input
                 type="checkbox"
                 name="acepta_terminos"
                 required
                 aria-invalid={errores.terminos ? true : undefined}
                 aria-describedby={errores.terminos ? "error-terminos" : undefined}
-                className="mt-1 h-4 w-4 shrink-0 accent-accent"
+                className="mt-0.5 h-5 w-5 shrink-0 accent-accent"
               />
               <span>
                 Acepto los{" "}
@@ -213,6 +215,17 @@ export function FormularioCheckout({ conCorreo }: { conCorreo: boolean }) {
             Al continuar apartamos tus piezas por {VIGENCIA_PEDIDO_MINUTOS} minutos mientras
             pagas. El pago se hace en el sitio de Mercado Pago; nosotros nunca vemos ni
             guardamos los datos de tu tarjeta.
+          </p>
+          <p className="text-[13px] text-muted">
+            ¿Dudas sobre el envío o las devoluciones? Revisa{" "}
+            <Link href="/envios-y-devoluciones" target="_blank" className="text-accent hover:underline">
+              Envíos y devoluciones
+            </Link>{" "}
+            y las{" "}
+            <Link href="/preguntas-frecuentes" target="_blank" className="text-accent hover:underline">
+              Preguntas frecuentes
+            </Link>
+            .
           </p>
         </form>
       </div>
@@ -282,6 +295,9 @@ function CampoTexto({
   tipo = "text",
   autoComplete,
   inputMode,
+  autoCapitalize,
+  sinCorrector = false,
+  patron,
   maxLength,
   valor,
   error,
@@ -293,6 +309,12 @@ function CampoTexto({
   tipo?: "text" | "email" | "tel";
   autoComplete?: string;
   inputMode?: "text" | "numeric" | "tel" | "email";
+  /** Teclado del celular: "words" para nombres, "none" para el correo. */
+  autoCapitalize?: "none" | "words" | "sentences";
+  /** Sin corrector ni autocorrección (correo, código postal). */
+  sinCorrector?: boolean;
+  /** pattern del navegador (solo ayuda; el servidor valida de todos modos). */
+  patron?: string;
   maxLength: number;
   valor?: string;
   error?: string;
@@ -313,6 +335,10 @@ function CampoTexto({
         type={tipo}
         autoComplete={autoComplete}
         inputMode={inputMode}
+        autoCapitalize={autoCapitalize}
+        autoCorrect={sinCorrector ? "off" : undefined}
+        spellCheck={sinCorrector ? false : undefined}
+        pattern={patron}
         maxLength={maxLength}
         required={requerido}
         defaultValue={valor ?? ""}

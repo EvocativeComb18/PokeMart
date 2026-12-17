@@ -20,6 +20,8 @@ import "server-only";
 
 import { formatoMXN } from "@/lib/dinero";
 import { urlDelSitio } from "@/lib/mercadopago/api";
+import { MARCA } from "@/config/marca";
+import { pieCorreo } from "./pie";
 import {
   liberarCorreoPago,
   marcarCorreoPagoEnviado,
@@ -53,13 +55,9 @@ const reales: DependenciasCorreo = {
   sitio: () => urlDelSitio().origin,
 };
 
-
-const AVISO_INDEPENDIENTE =
-  "PokeMart es una tienda independiente; no está afiliada ni respaldada por The Pokémon Company ni Nintendo.";
-
 export function armarCorreoPago(pedido: PedidoPublico, sitio: string, prueba: boolean) {
   const enlace = `${sitio}/checkout/resultado?pedido=${pedido.id}`;
-  const asunto = `${prueba ? "[PRUEBA] " : ""}PokeMart: recibimos el pago de tu pedido #${pedido.numero}`;
+  const asunto = `${prueba ? "[PRUEBA] " : ""}${MARCA.nombre}: recibimos el pago de tu pedido #${pedido.numero}`;
 
   const lineasTexto = pedido.items.map(
     (i) => `- ${i.nombre} x ${i.cantidad}: ${formatoMXN(i.subtotalCentavos)}`,
@@ -76,7 +74,7 @@ export function armarCorreoPago(pedido: PedidoPublico, sitio: string, prueba: bo
     "Qué sigue: preparamos tu pedido para enviarlo a la dirección que nos diste.",
     `Puedes ver tu pedido aquí: ${enlace}`,
     "",
-    AVISO_INDEPENDIENTE,
+    ...pieCorreo().texto,
   ].join("\n");
 
   const filas = pedido.items
@@ -96,7 +94,7 @@ export function armarCorreoPago(pedido: PedidoPublico, sitio: string, prueba: bo
 </table>
 <p>Qué sigue: preparamos tu pedido para enviarlo a la dirección que nos diste.</p>
 <p><a href="${escapar(enlace)}" style="color:#0071e3">Ver mi pedido</a></p>
-<p style="font-size:12px;color:#6e6e73">${escapar(AVISO_INDEPENDIENTE)}</p>
+${pieCorreo().html}
 </body></html>`;
 
   return { asunto, html, texto };

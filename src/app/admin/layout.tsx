@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
 import { Suspense, type ReactNode } from "react";
 import { requireAdmin } from "@/lib/auth";
+import { tituloPagina } from "@/config/marca";
 
 export const metadata: Metadata = {
-  title: "Admin | PokeMart",
+  title: tituloPagina("Admin"),
   robots: { index: false, follow: false },
 };
 

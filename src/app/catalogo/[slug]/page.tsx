@@ -9,14 +9,15 @@ import { CONTENEDOR } from "@/components/contenedor";
 import { obtenerProductoPorSlug } from "@/lib/catalogo";
 import { formatoMXN } from "@/lib/dinero";
 import { esFotoValida } from "@/lib/fotos";
+import { MARCA, tituloPagina } from "@/config/marca";
 
 export async function generateMetadata({
   params,
 }: PageProps<"/catalogo/[slug]">): Promise<Metadata> {
   const { slug } = await params;
   const producto = await obtenerProductoPorSlug(slug);
-  if (!producto) return { title: "Producto no encontrado | PokeMart" };
-  const titulo = `${producto.nombre} · ${producto.edicion} | PokeMart`;
+  if (!producto) return { title: tituloPagina("Producto no encontrado") };
+  const titulo = tituloPagina(`${producto.nombre} · ${producto.edicion}`);
   const descripcion =
     producto.tipo === "producto_sellado"
       ? `${producto.nombre}, producto sellado de ${producto.edicion} en ${producto.idioma}. ${formatoMXN(producto.precioCentavos)} MXN.`
@@ -30,7 +31,7 @@ export async function generateMetadata({
     openGraph: {
       type: "website",
       locale: "es_MX",
-      siteName: "PokeMart",
+      siteName: MARCA.nombre,
       title: titulo,
       description: descripcion,
       url: `/catalogo/${producto.slug}`,

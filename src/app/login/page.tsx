@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { LoginForm } from "./login-form";
+import { tituloPagina } from "@/config/marca";
 
 export const metadata: Metadata = {
-  title: "Iniciar sesión | PokeMart",
+  title: tituloPagina("Iniciar sesión"),
   robots: { index: false, follow: false },
 };
 

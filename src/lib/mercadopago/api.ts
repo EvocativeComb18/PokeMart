@@ -15,6 +15,7 @@ import "server-only";
 // decimales o ninguno ("129.90"); los ids de orden tienen letras y números
 // ("ORD01J49MMW3SSBK5PSV3DFR32959").
 
+import { MARCA } from "@/config/marca";
 import { EXCLUIR_PAGOS_DIFERIDOS } from "@/lib/pedidos/reglas";
 import { registrarError } from "@/lib/registro";
 
@@ -99,6 +100,12 @@ export type ItemOrden = {
   precioUnitarioCentavos: number;
 };
 
+// Descripción de la orden que ve el comprador en Mercado Pago. El nombre de
+// la tienda sale de src/config/marca.ts.
+export function descripcionOrden(numero: number): string {
+  return `${MARCA.nombre} · Pedido #${numero}`;
+}
+
 export type ResultadoCrearOrden =
   | { ok: true; ordenId: string; checkoutUrl: string }
   // repetida: Mercado Pago respondió 409 (la llave de idempotencia ya se usó).
@@ -144,7 +151,7 @@ export async function crearOrden(datos: {
     total_amount: centavosATexto(datos.totalCentavos),
     // Con esto el webhook y la página de resultado encuentran el pedido.
     external_reference: datos.pedidoId,
-    description: `PokeMart · Pedido #${datos.numero}`,
+    description: descripcionOrden(datos.numero),
     // Obligatorio en Checkout Pro vía Orders. Solo el correo: ni nombre,
     // ni teléfono, ni dirección.
     payer: { email: datos.emailComprador },

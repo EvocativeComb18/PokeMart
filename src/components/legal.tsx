@@ -1,30 +1,39 @@
 import type { ReactNode } from "react";
+import { esPendiente, type Dato } from "@/config/negocio";
 import { CONTENEDOR } from "./contenedor";
 
-// Piezas de las páginas legales (/terminos y /privacidad).
-// Son BORRADORES: el aviso de arriba se quita cuando Javi complete los datos
-// marcados [PENDIENTE: ...] y una persona abogada los revise.
+// Piezas de las páginas legales e informativas (/terminos, /privacidad,
+// /envios-y-devoluciones, /preguntas-frecuentes). Los datos del negocio salen
+// de src/config/negocio.ts; los que falten se ven como [PENDIENTE: ...].
+// Términos y Aviso de privacidad son BORRADORES hasta que Javi complete los
+// datos y una persona abogada los revise (entonces se pasa borrador={false}
+// y se quita el noindex, solo cuando Fernando lo diga).
 
 export function DocumentoLegal({
   titulo,
   actualizado,
+  borrador = true,
   children,
 }: {
   titulo: string;
   actualizado: string;
+  /** Muestra el aviso amarillo de borrador. */
+  borrador?: boolean;
   children: ReactNode;
 }) {
   return (
     <article className={`pt-10 pb-20 ${CONTENEDOR}`}>
       <div className="max-w-[760px]">
-        <p
-          role="note"
-          className="rounded-[18px] border border-[#ffd60a]/40 bg-[#ffd60a]/10 p-4 text-[15px]"
-        >
-          <strong>Borrador.</strong> Este documento todavía no es definitivo: faltan datos de la
-          tienda (marcados como PENDIENTE) y una revisión legal.
-        </p>
-        <h1 className="mt-8 text-[clamp(32px,4.5vw,48px)] leading-[1.1] font-bold tracking-[-0.03em]">
+        {borrador && (
+          <p
+            role="note"
+            className="mb-8 rounded-[18px] border border-[#ffd60a]/40 bg-[#ffd60a]/10 p-4 text-[15px]"
+          >
+            <strong>Borrador.</strong> Este documento todavía no es definitivo: faltan datos de la
+            tienda (marcados como PENDIENTE) y una revisión legal.
+          </p>
+        )}
+        <h1 className="text-[clamp(32px,4.5vw,48px)] leading-[1.1] font-bold tracking-[-0.03em]">
           {titulo}
         </h1>
         <p className="mt-2 text-[15px] text-muted">Última actualización: {actualizado}</p>
@@ -41,4 +50,17 @@ export function Pendiente({ children }: { children: ReactNode }) {
   return (
     <mark className="rounded bg-[#ffd60a]/20 px-1 text-[#ffd60a]">[PENDIENTE: {children}]</mark>
   );
+}
+
+// Un dato de src/config/negocio.ts: su valor (o lo que arme `children`) o,
+// si sigue pendiente, el aviso [PENDIENTE: ...] resaltado.
+export function DatoNegocio<T>({
+  dato,
+  children,
+}: {
+  dato: Dato<T>;
+  children?: (valor: T) => ReactNode;
+}) {
+  if (esPendiente(dato)) return <Pendiente>{dato.descripcion}</Pendiente>;
+  return <>{children ? children(dato) : String(dato)}</>;
 }

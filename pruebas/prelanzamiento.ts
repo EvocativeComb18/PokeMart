@@ -1,0 +1,79 @@
+// Revisión antes de lanzar: lista TODO lo que sigue [PENDIENTE].
+//
+// Uso:   node pruebas/correr.cjs pruebas/prelanzamiento.ts
+// Corre solo antes de cada `npm run build` (script "prebuild" de package.json):
+// - En la producción de Vercel (VERCEL_ENV=production): si falta algo, imprime
+//   la lista en grande y el build FALLA (la tienda no se publica con datos
+//   legales incompletos).
+// - En cualquier otro lado (tu Mac, vistas previas): imprime la lista como
+//   aviso y el build sigue.
+// - Con --estricto: falla en cualquier ambiente si falta algo.
+//
+// Qué revisa:
+// 1. src/config/negocio.ts: cada dato que siga como pendiente(...).
+// 2. src/config/marca.ts: el dominio.
+// 3. Las páginas: cada <Pendiente>…</Pendiente> escrito a mano (decisiones
+//    legales a revisar con una persona abogada).
+// 4. /terminos y /privacidad: si siguen como borrador (noindex).
+
+import fs from "node:fs";
+import path from "node:path";
+import { MARCA } from "@/config/marca";
+import { datosPendientes } from "@/config/negocio";
+
+const raiz = path.resolve(__dirname, "..");
+
+function archivos(dir: string): string[] {
+  return fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
+    const p = path.join(dir, e.name);
+    return e.isDirectory() ? archivos(p) : /\.tsx?$/.test(e.name) ? [p] : [];
+  });
+}
+
+export function revisarPrelanzamiento(): string[] {
+  const faltan: string[] = [];
+
+  for (const [campo, descripcion] of datosPendientes()) {
+    faltan.push(`src/config/negocio.ts → ${campo}: ${descripcion}`);
+  }
+  if (!MARCA.dominio) faltan.push("src/config/marca.ts → dominio: dominio definitivo de la tienda");
+
+  for (const archivo of archivos(path.join(raiz, "src/app"))) {
+    const texto = fs.readFileSync(archivo, "utf8");
+    const relativo = path.relative(raiz, archivo);
+    for (const m of texto.matchAll(/<Pendiente>([\s\S]*?)<\/Pendiente>/g)) {
+      const linea = texto.slice(0, m.index).split("\n").length;
+      faltan.push(`${relativo}:${linea} → ${m[1].replace(/\s+/g, " ").trim()}`);
+    }
+    if (/\/(terminos|privacidad)\/page\.tsx$/.test(archivo) && /robots:\s*\{\s*index:\s*false/.test(texto)) {
+      faltan.push(`${relativo} → sigue como BORRADOR (noindex y aviso amarillo): quitarlo solo cuando Fernando lo diga`);
+    }
+  }
+  return faltan;
+}
+
+function main() {
+  const estricto = process.argv.includes("--estricto");
+  const produccion = process.env.VERCEL_ENV === "production";
+  const faltan = revisarPrelanzamiento();
+
+  if (faltan.length === 0) {
+    console.log("[prelanzamiento] OK: no queda ningún dato [PENDIENTE].");
+    return;
+  }
+
+  const raya = "═".repeat(72);
+  const salida = produccion || estricto ? console.error : console.warn;
+  salida(`\n${raya}`);
+  salida(`  ⚠️  FALTAN ${faltan.length} DATOS [PENDIENTE] ANTES DE LANZAR LA TIENDA`);
+  salida(raya);
+  for (const f of faltan) salida(`  - ${f}`);
+  salida(raya);
+  if (produccion || estricto) {
+    salida("  Build DETENIDO: llena los datos (src/config/negocio.ts) y vuelve a desplegar.\n");
+    process.exit(1);
+  }
+  salida("  (Aviso: fuera de producción el build sigue.)\n");
+}
+
+if (process.argv[2]?.endsWith("prelanzamiento.ts")) main();

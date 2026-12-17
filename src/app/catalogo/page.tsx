@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { FormularioFiltros } from "@/components/catalogo/formulario-filtros";
 import { TarjetaProducto } from "@/components/catalogo/tarjeta-producto";
 import { CONTENEDOR } from "@/components/contenedor";
+import { tituloPagina } from "@/config/marca";
 import {
   LIMITE_CATALOGO,
   hayFiltrosActivos,
@@ -14,7 +15,7 @@ import {
 } from "@/lib/catalogo";
 
 export const metadata: Metadata = {
-  title: "Catálogo | PokeMart",
+  title: tituloPagina("Catálogo"),
   description:
     "Explora cartas sueltas y productos sellados de Pokémon. Precios en MXN.",
 };

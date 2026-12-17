@@ -19,9 +19,10 @@ import {
 } from "@/lib/pedidos/pedidos";
 import { limitar, mensajeLimite } from "@/lib/limite-ip";
 import { registrarInfo } from "@/lib/registro";
+import { tituloPagina } from "@/config/marca";
 
 export const metadata: Metadata = {
-  title: "Resultado del pago | PokeMart",
+  title: tituloPagina("Resultado del pago"),
   robots: { index: false, follow: false },
 };
 

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { IconoCarrito } from "./carrito/icono-carrito";
 import { CONTENEDOR } from "./contenedor";
 import { Emblema } from "./emblema";
+import { MARCA } from "@/config/marca";
 
 // Barra de navegación compartida. `actual` marca la sección donde está el
 // usuario (para lectores de pantalla y estilo).
@@ -13,11 +14,11 @@ export function SiteNav({ actual }: { actual?: "catalogo" | "carrito" }) {
     >
       <Link
         href="/"
-        aria-label="PokeMart, inicio"
+        aria-label={`${MARCA.nombre}, inicio`}
         className="group flex items-center gap-2 text-[19px] font-semibold tracking-[-0.02em]"
       >
         <Emblema />
-        <span>PokeMart</span>
+        <span>{MARCA.nombre}</span>
       </Link>
       <div className="flex items-center gap-4 text-[13px] sm:gap-6">
         <Link
@@ -28,7 +29,7 @@ export function SiteNav({ actual }: { actual?: "catalogo" | "carrito" }) {
           Catálogo
         </Link>
         <Link href="/#por-que" className="text-[#c7c7cc] hover:text-white">
-          Por qué PokeMart
+          Por qué {MARCA.nombre}
         </Link>
         <IconoCarrito actual={actual === "carrito"} />
       </div>

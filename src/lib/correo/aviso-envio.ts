@@ -12,6 +12,8 @@ import "server-only";
 // teléfono ni dirección. Registros: solo códigos e id del pedido.
 
 import { urlDelSitio } from "@/lib/mercadopago/api";
+import { MARCA } from "@/config/marca";
+import { pieCorreo } from "./pie";
 import {
   liberarCorreoEnvio,
   marcarCorreoEnvioEnviado,
@@ -45,12 +47,9 @@ const reales: DependenciasCorreoEnvio = {
   sitio: () => urlDelSitio().origin,
 };
 
-const AVISO_INDEPENDIENTE =
-  "PokeMart es una tienda independiente; no está afiliada ni respaldada por The Pokémon Company ni Nintendo.";
-
 // Sin enlace a /checkout/resultado: esa página habla del pago, no del envío.
 export function armarCorreoEnvio(d: Omit<DatosCorreoEnvio, "email">, _sitio: string, prueba: boolean) {
-  const asunto = `${prueba ? "[PRUEBA] " : ""}PokeMart: tu pedido #${d.numero} va en camino`;
+  const asunto = `${prueba ? "[PRUEBA] " : ""}${MARCA.nombre}: tu pedido #${d.numero} va en camino`;
   const texto = [
     `¡Tu pedido #${d.numero} va en camino!`,
     "",
@@ -59,14 +58,14 @@ export function armarCorreoEnvio(d: Omit<DatosCorreoEnvio, "email">, _sitio: str
     "",
     "Con el número de guía puedes seguir tu envío en el sitio de la paquetería.",
     "",
-    AVISO_INDEPENDIENTE,
+    ...pieCorreo().texto,
   ].join("\n");
   const html = `<!doctype html>
 <html lang="es-MX"><body style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;color:#1d1d1f;max-width:560px;margin:0 auto;padding:24px">
 <h1 style="font-size:22px">¡Tu pedido #${d.numero} va en camino!</h1>
 <p>Paquetería: <strong>${escapar(d.paqueteria)}</strong><br>Número de guía: <strong>${escapar(d.guia)}</strong></p>
 <p>Con el número de guía puedes seguir tu envío en el sitio de la paquetería.</p>
-<p style="font-size:12px;color:#6e6e73">${escapar(AVISO_INDEPENDIENTE)}</p>
+${pieCorreo().html}
 </body></html>`;
   return { asunto, html, texto };
 }

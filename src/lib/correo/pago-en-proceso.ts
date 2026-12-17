@@ -13,6 +13,8 @@ import "server-only";
 // piezas estén apartadas. SIN nombre, teléfono ni dirección.
 
 import { urlDelSitio } from "@/lib/mercadopago/api";
+import { MARCA } from "@/config/marca";
+import { pieCorreo } from "./pie";
 import {
   liberarCorreoProceso,
   marcarCorreoProcesoEnviado,
@@ -45,24 +47,21 @@ const reales: DependenciasCorreoProceso = {
   sitio: () => urlDelSitio().origin,
 };
 
-const AVISO_INDEPENDIENTE =
-  "PokeMart es una tienda independiente; no está afiliada ni respaldada por The Pokémon Company ni Nintendo.";
-
 export function armarCorreoProceso(d: { id: string; numero: number }, sitio: string, prueba: boolean) {
   const enlace = `${sitio}/checkout/resultado?pedido=${d.id}`;
-  const asunto = `${prueba ? "[PRUEBA] " : ""}PokeMart: el pago de tu pedido #${d.numero} está en proceso`;
+  const asunto = `${prueba ? "[PRUEBA] " : ""}${MARCA.nombre}: el pago de tu pedido #${d.numero} está en proceso`;
   const parrafos = [
     `El pago de tu pedido #${d.numero} está en proceso: Mercado Pago todavía lo está revisando.`,
     "Tu pedido NO se prepara hasta que el pago se acredite. No vuelvas a pagar.",
-    "Si el pago se acredita después de que venza el tiempo para pagar tu pedido, intentaremos volver a apartar tus piezas; si ya no hay, te reembolsaremos el pago por Mercado Pago.",
+    "Si el pago se acredita después de que venza el tiempo para pagar tu pedido, intentaremos volver a apartar tus piezas; si ya no hay, revisaremos tu caso y te devolveremos el pago por Mercado Pago.",
   ];
-  const texto = [...parrafos, "", `Ver el estado de tu pedido: ${enlace}`, "", AVISO_INDEPENDIENTE].join("\n");
+  const texto = [...parrafos, "", `Ver el estado de tu pedido: ${enlace}`, "", ...pieCorreo().texto].join("\n");
   const html = `<!doctype html>
 <html lang="es-MX"><body style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;color:#1d1d1f;max-width:560px;margin:0 auto;padding:24px">
 <h1 style="font-size:22px">Tu pago está en proceso</h1>
 ${parrafos.map((p) => `<p>${escapar(p)}</p>`).join("\n")}
 <p><a href="${escapar(enlace)}" style="color:#0071e3">Ver el estado de mi pedido</a></p>
-<p style="font-size:12px;color:#6e6e73">${escapar(AVISO_INDEPENDIENTE)}</p>
+${pieCorreo().html}
 </body></html>`;
   return { asunto, html, texto };
 }

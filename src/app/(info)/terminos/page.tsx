@@ -1,42 +1,46 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { DocumentoLegal, Pendiente } from "@/components/legal";
+import { DatoNegocio, DocumentoLegal, Pendiente } from "@/components/legal";
+import { MARCA, textoIndependienteLegal } from "@/config/marca";
+import { NEGOCIO } from "@/config/negocio";
 import { formatoMXN } from "@/lib/dinero";
 import { ENVIO_FIJO_CENTAVOS } from "@/lib/envio";
 import { EXCLUIR_PAGOS_DIFERIDOS, VIGENCIA_PEDIDO_MINUTOS } from "@/lib/pedidos/reglas";
+import { tituloPagina } from "@/config/marca";
 
 export const metadata: Metadata = {
-  title: "Términos y condiciones | PokeMart",
+  title: tituloPagina("Términos y condiciones"),
   // Borrador: no debe aparecer en buscadores hasta que sea definitivo.
   robots: { index: false, follow: true },
 };
 
-// BORRADOR. Los datos de la tienda que debe dar Javi están marcados con
-// <Pendiente>. La tarifa de envío, los minutos de apartado y los métodos de
-// pago salen del código (src/lib/envio.ts y src/lib/pedidos/reglas.ts), así
-// que siempre coinciden con lo que hace la tienda.
+// BORRADOR. Los datos del negocio salen de src/config/negocio.ts (los que
+// falten se ven como [PENDIENTE]); el nombre, de src/config/marca.ts. Los
+// avisos Pendiente que quedan escritos aquí son decisiones legales (a revisar con
+// una persona abogada). La tarifa de envío, los minutos de apartado y los
+// métodos de pago salen del código (src/lib/envio.ts y
+// src/lib/pedidos/reglas.ts), así que siempre coinciden con lo que hace la
+// tienda.
 export default function TerminosPage() {
   return (
     <DocumentoLegal titulo="Términos y condiciones" actualizado="13 de diciembre de 2026 (borrador)">
       <p>
-        Estos términos aplican a las compras que hagas en PokeMart (la &quot;tienda&quot;). Al
+        Estos términos aplican a las compras que hagas en {MARCA.nombre} (la &quot;tienda&quot;). Al
         marcar la casilla de aceptación en el pago, confirmas que los leíste y los aceptas.
       </p>
 
       <h2>1. Quién vende</h2>
       <p>
-        PokeMart es una tienda en línea de un solo vendedor: <Pendiente>nombre completo de la
-        persona o razón social</Pendiente>, con domicilio en <Pendiente>domicilio para recibir
-        notificaciones</Pendiente> y RFC <Pendiente>RFC, si aplica</Pendiente>. Contacto:{" "}
-        <Pendiente>correo de contacto</Pendiente>.
+        {MARCA.nombre} es una tienda en línea de un solo vendedor:{" "}
+        <DatoNegocio dato={NEGOCIO.razonSocial} />, con domicilio en{" "}
+        <DatoNegocio dato={NEGOCIO.domicilioContacto} />
+        <DatoNegocio dato={NEGOCIO.rfc}>{(rfc) => (rfc ? ` y RFC ${rfc}` : "")}</DatoNegocio>. Contacto:{" "}
+        <DatoNegocio dato={NEGOCIO.correoContacto} />.
       </p>
 
       <h2>2. Tienda independiente</h2>
       <p>
-        PokeMart es una tienda independiente. No está afiliada, patrocinada ni respaldada por The
-        Pokémon Company, Nintendo, Creatures Inc. ni GAME FREAK inc. Pokémon y los nombres
-        relacionados son marcas de sus respectivos dueños y se usan solo para describir los
-        productos que vendemos.
+        {textoIndependienteLegal()}
       </p>
 
       <h2>3. Productos</h2>
@@ -60,8 +64,16 @@ export default function TerminosPage() {
         antes de que confirmes el pago.{" "}
         <Pendiente>qué pasa si un precio cambia entre que lo ves y pagas (revisar con una persona
         abogada; la ley obliga a respetar el precio anunciado)</Pendiente>{" "}
-        <Pendiente>indicar si los precios incluyen IVA y si se emite factura, y cómo
-        pedirla</Pendiente>
+        <DatoNegocio dato={NEGOCIO.preciosIncluyenIva}>
+          {(iva) => (iva ? "Los precios incluyen IVA." : "Los precios no incluyen IVA.")}
+        </DatoNegocio>{" "}
+        <DatoNegocio dato={NEGOCIO.daFactura}>
+          {(factura) =>
+            factura
+              ? "Si necesitas factura, pídela al correo de contacto con tu número de pedido."
+              : "Por ahora no emitimos factura."
+          }
+        </DatoNegocio>
       </p>
 
       <h2>5. Cómo se hace un pedido</h2>
@@ -83,7 +95,7 @@ export default function TerminosPage() {
       <h2>6. Pago</h2>
       <ul>
         <li>
-          El pago se hace en el sitio de Mercado Pago. PokeMart nunca ve ni guarda los datos de tu
+          El pago se hace en el sitio de Mercado Pago. {MARCA.nombre} nunca ve ni guarda los datos de tu
           tarjeta.
         </li>
         {EXCLUIR_PAGOS_DIFERIDOS && (
@@ -104,10 +116,16 @@ export default function TerminosPage() {
 
       <h2>7. Envío</h2>
       <ul>
-        <li>Enviamos solo dentro de México, a la dirección que escribes en el pago.</li>
+        <li>
+          Enviamos solo dentro de México (<DatoNegocio dato={NEGOCIO.cobertura} />), a la dirección
+          que escribes en el pago.
+        </li>
         <li>El envío tiene una tarifa fija de {formatoMXN(ENVIO_FIJO_CENTAVOS)} por pedido.</li>
         <li>
-          Tiempo de preparación y entrega: <Pendiente>tiempos de envío y paquetería</Pendiente>.
+          Despachamos tu pedido en <DatoNegocio dato={NEGOCIO.tiempoDespacho} /> después de que se
+          confirme el pago, por{" "}
+          <DatoNegocio dato={NEGOCIO.paqueterias}>{(p) => p.join(", ")}</DatoNegocio>. Más detalles
+          en <Link href="/envios-y-devoluciones">Envíos y devoluciones</Link>.
         </li>
         <li>
           Revisa que tu dirección sea correcta: <Pendiente>qué pasa si la dirección está mal o el
@@ -117,9 +135,11 @@ export default function TerminosPage() {
 
       <h2>8. Cambios, devoluciones y reembolsos</h2>
       <p>
-        <Pendiente>política de devoluciones: plazo para reportar problemas, en qué casos aplica
-        (producto dañado, distinto al descrito, no llegó), estado en que debe regresar el producto,
-        quién paga el envío de regreso y cómo y cuándo se reembolsa</Pendiente>
+        Tienes <DatoNegocio dato={NEGOCIO.diasParaReportarProblema}>{(d) => `${d} días naturales`}</DatoNegocio>{" "}
+        desde que recibes tu pedido para reportar un problema. Aceptamos devoluciones en estos casos:{" "}
+        <DatoNegocio dato={NEGOCIO.casosDevolucion}>{(c) => c.join("; ")}</DatoNegocio>.{" "}
+        <DatoNegocio dato={NEGOCIO.condicionesDevolucion} /> Detalles en{" "}
+        <Link href="/envios-y-devoluciones">Envíos y devoluciones</Link>.
       </p>
       <p>
         Los reembolsos se hacen por el mismo medio de pago, a través de Mercado Pago.
@@ -139,7 +159,7 @@ export default function TerminosPage() {
 
       <h2>11. Dudas y quejas</h2>
       <p>
-        Escríbenos a <Pendiente>correo de contacto</Pendiente>. También puedes acudir a la
+        Escríbenos a <DatoNegocio dato={NEGOCIO.correoContacto} />. También puedes acudir a la
         Procuraduría Federal del Consumidor (PROFECO). <Pendiente>ley aplicable y tribunales
         competentes, a revisar con una persona abogada</Pendiente>
       </p>

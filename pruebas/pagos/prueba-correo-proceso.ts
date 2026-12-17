@@ -20,7 +20,7 @@ async function main() {
   const c = armarCorreoProceso({ id: PID, numero: 1094 }, "https://tienda.example", true);
   ok(c.asunto === "[PRUEBA] PokeMart: el pago de tu pedido #1094 está en proceso", "asunto con número de pedido");
   ok(/NO se prepara hasta que el pago se acredite/.test(c.texto) && /No vuelvas a pagar/.test(c.texto), "dice que no se prepara hasta acreditarse y que no pague otra vez");
-  ok(/volver a apartar tus piezas; si ya no hay, te reembolsaremos/.test(c.texto), "explica qué pasa si se acredita después de vencer (reapartar o reembolsar)");
+  ok(/volver a apartar tus piezas; si ya no hay, revisaremos tu caso y te devolveremos el pago/.test(c.texto), "explica qué pasa si se acredita después de vencer (reapartar o reembolsar)");
   ok(!/est[aá]n apartadas|quedan apartadas|apartadas para ti/i.test(c.texto + c.html), "NO promete que las piezas están apartadas");
   ok(c.texto.includes(`https://tienda.example/checkout/resultado?pedido=${PID}`) && c.html.includes(`checkout/resultado?pedido=${PID}`), "enlace al estado del pedido");
   ok(!/@|tel[eé]fono|calle|colonia|direcci[oó]n de env/i.test(c.texto + c.html), "sin correo, teléfono ni dirección");

@@ -6,5 +6,7 @@ const raiz = path.resolve(__dirname, "..");
 const vacio = path.join(__dirname, "apoyo/server-only.cjs");
 const jiti = require(path.join(raiz, "node_modules/jiti"))(raiz + "/", {
   alias: { "@": path.join(raiz, "src"), "server-only": vacio },
+  // Componentes .tsx (pruebas/marca): JSX con el runtime automático de React.
+  jsx: { runtime: "automatic" },
 });
 jiti(path.resolve(process.argv[2]));

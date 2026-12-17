@@ -3,9 +3,10 @@ import Link from "next/link";
 import { CONTENEDOR } from "@/components/contenedor";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteNav } from "@/components/site-nav";
+import { tituloPagina } from "@/config/marca";
 
 export const metadata: Metadata = {
-  title: "Página no encontrada | PokeMart",
+  title: tituloPagina("Página no encontrada"),
   robots: { index: false, follow: true },
 };
 

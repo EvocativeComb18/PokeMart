@@ -18,10 +18,14 @@ import { useSyncExternalStore } from "react";
 import { MAX_CANTIDAD_POR_PRODUCTO, type LineaCarrito } from "./reglas";
 import { validarCarrito } from "./validar";
 
-const CLAVE = "pokemart.carrito.v1";
-// Clave del nombre anterior de la tienda ("Holo"). Si existe, su carrito se
-// mueve una sola vez a la clave nueva para que nadie pierda lo que tenía.
-const CLAVE_ANTERIOR = "holo.carrito.v1";
+// Clave NEUTRAL (sin el nombre de la tienda): si la tienda cambia de nombre
+// (src/config/marca.ts), los carritos siguen donde están.
+export const CLAVE_CARRITO = "tienda.carrito.v1";
+const CLAVE = CLAVE_CARRITO;
+// Claves que llevaban nombres anteriores de la tienda (el actual y, antes, "Holo").
+// La primera que exista se mueve UNA vez a la clave neutral y se borran
+// todas, para que nadie pierda lo que tenía.
+export const CLAVES_ANTERIORES = ["pokemart.carrito.v1", "holo.carrito.v1"] as const;
 
 export type Carrito = readonly LineaCarrito[];
 const VACIO: Carrito = Object.freeze([]);
@@ -38,16 +42,25 @@ function avisar() {
 
 function leerCrudo(): string | null {
   try {
-    const actual = window.localStorage.getItem(CLAVE);
-    if (actual !== null) return actual;
-    const anterior = window.localStorage.getItem(CLAVE_ANTERIOR);
-    if (anterior === null) return null;
-    window.localStorage.setItem(CLAVE, anterior);
-    window.localStorage.removeItem(CLAVE_ANTERIOR);
-    return anterior;
+    return migrarCarrito(window.localStorage);
   } catch {
     return null;
   }
+}
+
+// Lee el carrito de la clave neutral; si no hay, lo mueve desde la primera
+// clave anterior que exista. Exportada para probarla con un almacén falso.
+export function migrarCarrito(almacen: Pick<Storage, "getItem" | "setItem" | "removeItem">): string | null {
+  const actual = almacen.getItem(CLAVE);
+  if (actual !== null) return actual;
+  for (const clave of CLAVES_ANTERIORES) {
+    const anterior = almacen.getItem(clave);
+    if (anterior === null) continue;
+    almacen.setItem(CLAVE, anterior);
+    for (const c of CLAVES_ANTERIORES) almacen.removeItem(c);
+    return anterior;
+  }
+  return null;
 }
 
 function interpretar(crudo: string | null): Carrito {
@@ -81,7 +94,7 @@ export function getServerSnapshot(): Carrito {
 
 function alCambiarOtraPestana(evento: StorageEvent) {
   // key === null: se borró todo el localStorage.
-  if (evento.key === CLAVE || evento.key === CLAVE_ANTERIOR || evento.key === null) avisar();
+  if (evento.key === CLAVE || (CLAVES_ANTERIORES as readonly string[]).includes(evento.key ?? "") || evento.key === null) avisar();
 }
 
 export function subscribe(oyente: () => void): () => void {

@@ -3,9 +3,10 @@ import { Suspense } from "react";
 import { AvisoPedidoPendiente } from "@/components/checkout/aviso-pedido-pendiente";
 import { VistaCarrito } from "@/components/carrito/vista-carrito";
 import { CONTENEDOR } from "@/components/contenedor";
+import { tituloPagina } from "@/config/marca";
 
 export const metadata: Metadata = {
-  title: "Tu carrito | PokeMart",
+  title: tituloPagina("Tu carrito"),
   // El carrito es personal: no debe aparecer en buscadores.
   robots: { index: false, follow: true },
 };

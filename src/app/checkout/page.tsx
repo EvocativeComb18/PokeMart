@@ -5,9 +5,10 @@ import Link from "next/link";
 import { FormularioCheckout } from "@/components/checkout/formulario-checkout";
 import { CONTENEDOR } from "@/components/contenedor";
 import { correoConfigurado } from "@/lib/correo/resend";
+import { tituloPagina } from "@/config/marca";
 
 export const metadata: Metadata = {
-  title: "Pagar | PokeMart",
+  title: tituloPagina("Pagar"),
   robots: { index: false, follow: false },
 };
 
