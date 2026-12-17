@@ -13,8 +13,10 @@ import {
 // JavaScript y deja los filtros en la URL (se pueden compartir o guardar).
 // El servidor vuelve a validar todo lo que llega.
 
+// 16 px: con menos, el iPhone hace zoom al tocar el campo. py-2.5: unos 44 px
+// de alto (área táctil mínima recomendada).
 const campo =
-  "mt-1 w-full rounded-xl border border-line bg-black px-3 py-2 text-[15px] text-text";
+  "mt-1 w-full rounded-xl border border-line bg-black px-3 py-2.5 text-[16px] text-text";
 const etiqueta = "block text-[13px] text-muted";
 
 function centavosAPesos(c: number | undefined): string {
@@ -166,13 +168,13 @@ export function FormularioFiltros({ filtros, opciones }: Props) {
           </div>
 
           <div className="flex items-end pb-2">
-            <label className="flex items-center gap-2 text-[15px]">
+            <label className="flex min-h-11 items-center gap-2 text-[15px]">
               <input
                 type="checkbox"
                 name="disponibles"
                 value="1"
                 defaultChecked={filtros.soloDisponibles}
-                className="size-4 accent-accent"
+                className="size-5 accent-accent"
               />
               Solo disponibles
             </label>
@@ -182,11 +184,11 @@ export function FormularioFiltros({ filtros, opciones }: Props) {
         <div className="mt-5 flex flex-wrap items-center gap-4">
           <button
             type="submit"
-            className="rounded-full bg-accent px-5 py-2 text-[15px] text-white transition-colors hover:bg-accent-press"
+            className="min-h-11 rounded-full bg-accent px-5 py-2.5 text-[15px] text-white transition-colors hover:bg-accent-press"
           >
             Aplicar filtros
           </button>
-          <Link href="/catalogo" className="text-[15px] text-accent hover:underline">
+          <Link href="/catalogo" className="inline-flex min-h-11 items-center text-[15px] text-accent hover:underline">
             Limpiar filtros
           </Link>
         </div>

@@ -107,9 +107,9 @@ async function Resultados({ searchParams }: { searchParams: Promise<ParametrosUR
       )}
 
       {paginado && (
-        <nav aria-label="Páginas del catálogo" className="mt-8 flex items-center justify-center gap-6 text-[17px]">
+        <nav aria-label="Páginas del catálogo" className="mt-8 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-[17px]">
           {filtros.pagina > 1 ? (
-            <Link href={enlacePagina(filtros.pagina - 1)} rel="prev" className="text-accent hover:underline">
+            <Link href={enlacePagina(filtros.pagina - 1)} rel="prev" className="inline-flex min-h-11 items-center px-2 text-accent hover:underline">
               ← Anterior
             </Link>
           ) : (
@@ -117,7 +117,7 @@ async function Resultados({ searchParams }: { searchParams: Promise<ParametrosUR
           )}
           <span className="text-muted">Página {filtros.pagina}</span>
           {hayMas ? (
-            <Link href={enlacePagina(filtros.pagina + 1)} rel="next" className="text-accent hover:underline">
+            <Link href={enlacePagina(filtros.pagina + 1)} rel="next" className="inline-flex min-h-11 items-center px-2 text-accent hover:underline">
               Siguiente →
             </Link>
           ) : (

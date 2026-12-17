@@ -41,7 +41,7 @@ export function BotonAgregar({ id, stock }: { id: string; stock: number }) {
         {agregado && enCarrito > 0 ? (
           <>
             Tienes {enCarrito} en tu carrito ·{" "}
-            <Link href="/carrito" className="text-accent hover:underline">
+            <Link href="/carrito" className="inline-flex min-h-11 items-center text-accent hover:underline">
               Ver carrito
             </Link>
           </>
@@ -50,7 +50,7 @@ export function BotonAgregar({ id, stock }: { id: string; stock: number }) {
             {limite < MAX_CANTIDAD_POR_PRODUCTO
               ? `Ya tienes en tu carrito todas las piezas disponibles (${limite}).`
               : `El máximo por compra es ${MAX_CANTIDAD_POR_PRODUCTO} piezas.`}{" "}
-            <Link href="/carrito" className="text-accent hover:underline">
+            <Link href="/carrito" className="inline-flex min-h-11 items-center text-accent hover:underline">
               Ver carrito
             </Link>
           </>

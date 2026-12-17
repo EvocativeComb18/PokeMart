@@ -117,7 +117,7 @@ function QuitarFoto({ id, actualizadoEn, foto }: { id: string; actualizadoEn: st
       <input type="hidden" name="id" value={id} />
       <input type="hidden" name="actualizado_en" value={actualizadoEn} />
       <input type="hidden" name="foto" value={foto} />
-      <button type="submit" disabled={quitando} className="text-[13px] text-accent hover:underline disabled:opacity-60">
+      <button type="submit" disabled={quitando} className="inline-flex min-h-11 items-center text-[13px] text-accent hover:underline disabled:opacity-60">
         {quitando ? "Quitando…" : "Quitar"}
       </button>
       {estado.error && (

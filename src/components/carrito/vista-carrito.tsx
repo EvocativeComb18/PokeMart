@@ -114,7 +114,7 @@ export function VistaCarrito() {
             <button
               type="button"
               onClick={() => setAvisos([])}
-              className="mt-3 text-accent hover:underline"
+              className="mt-3 inline-flex min-h-11 items-center text-accent hover:underline"
             >
               Entendido
             </button>
@@ -190,7 +190,7 @@ function ErrorConReintento({
   return (
     <div role="alert" className="mt-2 rounded-[18px] border border-[#ff453a]/30 bg-[#ff453a]/10 p-4 text-[15px]">
       <p>{mensaje}</p>
-      <button type="button" onClick={onReintentar} className="mt-3 text-accent hover:underline">
+      <button type="button" onClick={onReintentar} className="mt-3 inline-flex min-h-11 items-center text-accent hover:underline">
         Reintentar
       </button>
     </div>
@@ -209,7 +209,7 @@ function Linea({
   onQuitar: () => void;
 }) {
   const boton =
-    "grid h-9 w-9 place-items-center rounded-full bg-surface-2 text-[19px] leading-none motion-safe:transition-colors hover:bg-line disabled:cursor-not-allowed disabled:opacity-40";
+    "grid h-11 w-11 place-items-center rounded-full bg-surface-2 text-[19px] leading-none motion-safe:transition-colors hover:bg-line disabled:cursor-not-allowed disabled:opacity-40";
 
   return (
     <li className="flex gap-4 py-5">
@@ -272,7 +272,7 @@ function Linea({
           <button
             type="button"
             onClick={onQuitar}
-            className="ml-auto text-[15px] text-accent hover:underline"
+            className="ml-auto inline-flex min-h-11 items-center px-1 text-[15px] text-accent hover:underline"
           >
             Quitar
           </button>
@@ -328,7 +328,7 @@ function Resumen({
       {error && (
         <div role="alert" className="mt-2 text-[13px] text-[#ff6961]">
           {error}{" "}
-          <button type="button" onClick={onReintentar} className="text-accent hover:underline">
+          <button type="button" onClick={onReintentar} className="inline-flex min-h-11 items-center text-accent hover:underline">
             Reintentar
           </button>
         </div>

@@ -15,7 +15,7 @@ export function SiteNav({ actual }: { actual?: "catalogo" | "carrito" }) {
       <Link
         href="/"
         aria-label={`${MARCA.nombre}, inicio`}
-        className="group flex items-center gap-2 text-[19px] font-semibold tracking-[-0.02em]"
+        className="group flex min-h-11 min-w-0 items-center gap-2 text-[19px] font-semibold tracking-[-0.02em]"
       >
         <Emblema />
         <span>{MARCA.nombre}</span>
@@ -24,11 +24,12 @@ export function SiteNav({ actual }: { actual?: "catalogo" | "carrito" }) {
         <Link
           href="/catalogo"
           aria-current={actual === "catalogo" ? "page" : undefined}
-          className="text-[#c7c7cc] hover:text-white aria-[current=page]:text-white"
+          className="inline-flex min-h-11 items-center text-[#c7c7cc] hover:text-white aria-[current=page]:text-white"
         >
           Catálogo
         </Link>
-        <Link href="/#por-que" className="text-[#c7c7cc] hover:text-white">
+        {/* En pantallas muy angostas se esconde para que la barra no se desborde. */}
+        <Link href="/#por-que" className="hidden min-h-11 items-center text-[#c7c7cc] hover:text-white min-[380px]:inline-flex">
           Por qué {MARCA.nombre}
         </Link>
         <IconoCarrito actual={actual === "carrito"} />

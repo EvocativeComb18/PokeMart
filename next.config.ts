@@ -1,9 +1,23 @@
+import { networkInterfaces } from "node:os";
 import type { NextConfig } from "next";
 
 // Solo en `next dev`: el servidor de desarrollo acepta peticiones desde un
 // túnel de Cloudflare (*.trycloudflare.com) para la prueba pública con
-// Mercado Pago. En producción no se agrega nada.
+// Mercado Pago, y desde las IP de ESTA Mac en la red local (para abrir la
+// tienda en el celular con `npm run dev -- -H 0.0.0.0`; ver
+// docs/probar-en-celular.md). En producción no se agrega nada.
 const desarrollo = process.env.NODE_ENV === "development";
+
+// IPv4 privadas de esta Mac (Wi-Fi o cable): 10.x, 172.16-31.x y 192.168.x.
+// Solo esas exactas, no rangos enteros: el celular abre http://<IP de la
+// Mac>:3000 y Next compara contra esa IP.
+function ipsLocales(): string[] {
+  const privada = /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/;
+  return Object.values(networkInterfaces())
+    .flat()
+    .filter((i): i is NonNullable<typeof i> => !!i && i.family === "IPv4" && !i.internal && privada.test(i.address))
+    .map((i) => i.address);
+}
 
 // Fotos de productos subidas desde el panel: SOLO el bucket "productos" del
 // proyecto de Supabase configurado (ver src/lib/fotos.ts).
@@ -77,7 +91,7 @@ const nextConfig: NextConfig = {
   },
   cacheComponents: true,
   images: { remotePatterns: patronFotosSupabase() },
-  ...(desarrollo && { allowedDevOrigins: ["*.trycloudflare.com"] }),
+  ...(desarrollo && { allowedDevOrigins: ["*.trycloudflare.com", ...ipsLocales()] }),
   partialPrefetching: true,
   experimental: {
     // Solo afecta a `next dev`: por defecto Next reusa las respuestas de fetch

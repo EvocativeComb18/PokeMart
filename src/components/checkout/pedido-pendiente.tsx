@@ -25,9 +25,9 @@ import {
 } from "@/app/checkout/pendiente-acciones";
 
 const BOTON_PRINCIPAL =
-  "rounded-full bg-accent px-5 py-2.5 text-[15px] font-medium text-white hover:bg-accent-press disabled:opacity-60";
+  "min-h-11 rounded-full bg-accent px-5 py-2.5 text-[15px] font-medium text-white hover:bg-accent-press disabled:opacity-60";
 const BOTON_SECUNDARIO =
-  "rounded-full bg-white/10 px-5 py-2.5 text-[15px] font-medium text-white hover:bg-white/15 disabled:opacity-60";
+  "min-h-11 rounded-full bg-white/10 px-5 py-2.5 text-[15px] font-medium text-white hover:bg-white/15 disabled:opacity-60";
 
 export function BotonCompletarPago({ pedidoId }: { pedidoId: string }) {
   const [estado, enviar, enviando] = useActionState<EstadoCompletar, FormData>(completarPago, {});

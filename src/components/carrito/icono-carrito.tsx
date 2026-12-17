@@ -14,7 +14,7 @@ export function IconoCarrito({ actual }: { actual: boolean }) {
       href="/carrito"
       aria-current={actual ? "page" : undefined}
       aria-label={`Carrito, ${texto}`}
-      className="inline-flex items-center py-1.5 text-[#c7c7cc] hover:text-white aria-[current=page]:text-white"
+      className="inline-flex min-h-11 items-center text-[#c7c7cc] hover:text-white aria-[current=page]:text-white"
     >
       Carrito
       <span
