@@ -9,8 +9,9 @@
 
 import { redirect } from "next/navigation";
 import { verificarAdmin } from "@/lib/auth";
+import { duplicarProductoCon } from "@/lib/admin/duplicar-producto";
 import { guardarProductoCon, type EstadoFormularioProducto } from "@/lib/admin/guardar-producto";
-import { actualizarProducto, insertarProducto } from "@/lib/admin/productos";
+import { actualizarProducto, insertarProducto, obtenerProductoParaDuplicar } from "@/lib/admin/productos";
 
 export async function guardarProducto(
   anterior: EstadoFormularioProducto,
@@ -28,4 +29,18 @@ export async function guardarProducto(
   // Creado: a su página de edición para subir las fotos. Editado: a la lista.
   if (resultado.creado) redirect(`/admin/productos/${resultado.id}?aviso=creado`);
   redirect("/admin/productos?aviso=guardado");
+}
+
+export type EstadoDuplicar = { error?: string };
+
+// "Duplicar producto": crea un BORRADOR con los mismos datos (sin fotos) y
+// abre su página de edición. Admin primero (duplicarProductoCon); RLS vuelve
+// a exigir admin al insertar.
+export async function duplicarProducto(_anterior: EstadoDuplicar, formData: FormData): Promise<EstadoDuplicar> {
+  const resultado = await duplicarProductoCon(
+    { verificarAdmin, obtener: obtenerProductoParaDuplicar, insertar: insertarProducto },
+    formData,
+  );
+  if (!resultado.ok) return { error: resultado.error };
+  redirect(`/admin/productos/${resultado.id}?aviso=duplicado`);
 }

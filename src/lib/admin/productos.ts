@@ -9,6 +9,8 @@ import "server-only";
 import { registrarError } from "@/lib/registro";
 import { createClient } from "@/lib/supabase/server";
 import type { DatosProducto } from "./validar-producto";
+import { condicionesAdmin, type FiltrosAdmin } from "./lista-productos";
+import type { ProductoOrigen } from "./duplicar-producto";
 import type { ResultadoEscritura } from "./guardar-producto";
 
 const COLUMNAS =
@@ -32,19 +34,22 @@ export type ProductoAdmin = {
   updated_at: string;
 };
 
-export type FiltroPublicacion = "todos" | "borrador" | "publicado";
 export const LIMITE_LISTA_ADMIN = 200;
 
-export async function listarProductosAdmin(filtro: FiltroPublicacion): Promise<ProductoAdmin[]> {
+// Búsqueda por nombre y filtro (borrador, publicado, pocas piezas): ver
+// lista-productos.ts. El orden y el límite se ponen después de los filtros.
+export async function listarProductosAdmin(filtros: FiltrosAdmin): Promise<ProductoAdmin[]> {
   const supabase = await createClient();
-  let consulta = supabase
-    .from("productos")
-    .select(COLUMNAS)
+  let consulta = supabase.from("productos").select(COLUMNAS);
+  for (const c of condicionesAdmin(filtros)) {
+    if (c.metodo === "eq") consulta = consulta.eq(c.columna, c.valor);
+    else if (c.metodo === "lte") consulta = consulta.lte(c.columna, c.valor);
+    else consulta = consulta.ilike(c.columna, c.valor);
+  }
+  const { data, error } = await consulta
     .order("updated_at", { ascending: false })
-    .limit(LIMITE_LISTA_ADMIN);
-  if (filtro === "borrador") consulta = consulta.eq("activa", false);
-  if (filtro === "publicado") consulta = consulta.eq("activa", true);
-  const { data, error } = await consulta.returns<ProductoAdmin[]>();
+    .limit(LIMITE_LISTA_ADMIN)
+    .returns<ProductoAdmin[]>();
   if (error) {
     registrarError("admin/productos/listar", error);
     throw new Error("No se pudieron leer los productos.");
@@ -164,4 +169,23 @@ export async function borrarArchivoFoto(nombre: string): Promise<void> {
 export async function obtenerFotosProducto(id: string): Promise<{ fotos: string[]; updated_at: string } | null> {
   const p = await obtenerProductoAdmin(id);
   return p ? { fotos: p.fotos ?? [], updated_at: p.updated_at } : null;
+}
+
+// Datos para duplicar un producto (sin fotos). null si no existe o si su tipo
+// no es uno conocido.
+export async function obtenerProductoParaDuplicar(id: string): Promise<ProductoOrigen | null> {
+  const p = await obtenerProductoAdmin(id);
+  if (!p || (p.tipo !== "carta_suelta" && p.tipo !== "producto_sellado")) return null;
+  return {
+    slug: p.slug,
+    tipo: p.tipo,
+    nombre: p.nombre,
+    edicion: p.edicion,
+    rareza: p.rareza,
+    estado: p.estado,
+    idioma: p.idioma,
+    precio_centavos: p.precio_centavos,
+    cantidad: p.cantidad,
+    descripcion: p.descripcion,
+  };
 }

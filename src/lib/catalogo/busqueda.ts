@@ -22,3 +22,25 @@ export function normalizarBusqueda(texto: string): string {
   }
   return resultado;
 }
+
+// Escapa los comodines de LIKE para que el texto se busque literal:
+// \ (el propio carácter de escape), % (cualquier texto) y _ (un carácter).
+// La coma no es especial en .ilike(), pero se escapa también como defensa
+// por si este texto llegara a un filtro con listas. El "*" se quita antes
+// (limpiarTextoBusqueda) porque PostgREST lo convierte en %.
+export function escaparLike(texto: string): string {
+  return texto.replace(/[\\%_,]/g, (c) => `\\${c}`);
+}
+
+// Texto de búsqueda: sin caracteres de control ni "*", espacios repetidos
+// colapsados y con un máximo de caracteres.
+export function limpiarTextoBusqueda(valor: string | undefined, maximo: number): string | undefined {
+  if (!valor) return undefined;
+  const limpio = valor
+    .replace(/[\p{Cc}*]/gu, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, maximo)
+    .trim();
+  return limpio || undefined;
+}

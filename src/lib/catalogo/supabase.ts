@@ -21,7 +21,7 @@ import {
   type Producto,
 } from "@/types/producto";
 import { registrarError } from "@/lib/registro";
-import { normalizarBusqueda } from "./busqueda";
+import { escaparLike, normalizarBusqueda } from "./busqueda";
 import { LIMITE_CATALOGO, esSlugValido } from "./filtros";
 
 const COLUMNAS =
@@ -96,14 +96,6 @@ function aProducto(f: FilaProducto): Producto | null {
   return null;
 }
 
-// Escapa los comodines de LIKE para que el texto se busque literal:
-// \ (el propio carácter de escape), % (cualquier texto) y _ (un carácter).
-// La coma no es especial en .ilike(), pero se escapa también como defensa
-// por si este texto llegara a un filtro con listas. El "*" ya se quitó en
-// filtros.ts porque PostgREST lo convierte en %.
-function escaparLike(texto: string): string {
-  return texto.replace(/[\\%_,]/g, (c) => `\\${c}`);
-}
 
 // Errores: se registra solo el código (nunca el objeto completo) y se lanza
 // un mensaje genérico (no se muestran detalles de la base al visitante).

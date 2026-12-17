@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { BotonDuplicar } from "@/components/admin/boton-duplicar";
 import { FormularioProducto } from "@/components/admin/formulario-producto";
 import { GestorFotos } from "@/components/admin/gestor-fotos";
 import { MenuAdmin } from "@/components/admin/menu-admin";
@@ -15,6 +16,8 @@ const AVISOS: Record<string, string> = {
   creado: "Producto creado. Ahora puedes subir sus fotos.",
   foto_subida: "Foto subida.",
   foto_quitada: "Foto quitada.",
+  duplicado:
+    "Copia creada como BORRADOR (sin fotos). Revisa nombre, slug, precio y piezas, sube sus fotos y publícala cuando esté lista.",
 };
 
 function centavosAPesos(c: number): string {
@@ -73,6 +76,7 @@ export default async function EditarProductoPage({ params, searchParams }: PageP
           publicado: producto.activa ? "si" : "",
         }}
       />
+      <BotonDuplicar id={producto.id} />
       <GestorFotos
         id={producto.id}
         actualizadoEn={producto.updated_at}

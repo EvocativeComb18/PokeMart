@@ -2,12 +2,14 @@ import Link from "next/link";
 import { MenuAdmin } from "@/components/admin/menu-admin";
 import { CONTENEDOR } from "@/components/contenedor";
 import { requireAdmin } from "@/lib/auth";
+import { LIMITE_LISTA_ADMIN, listarProductosAdmin, type ProductoAdmin } from "@/lib/admin/productos";
 import {
-  LIMITE_LISTA_ADMIN,
-  listarProductosAdmin,
-  type FiltroPublicacion,
-  type ProductoAdmin,
-} from "@/lib/admin/productos";
+  enlaceListaAdmin,
+  FILTROS_ADMIN,
+  leerFiltrosAdmin,
+  MAX_BUSQUEDA_ADMIN,
+  POCAS_PIEZAS,
+} from "@/lib/admin/lista-productos";
 import { formatoMXN } from "@/lib/dinero";
 
 // Mensajes fijos: el texto de la URL nunca se muestra tal cual.
@@ -15,21 +17,17 @@ const AVISOS: Record<string, string> = {
   creado: "Producto creado.",
   guardado: "Cambios guardados.",
 };
-const FILTROS: { valor: FiltroPublicacion; etiqueta: string }[] = [
-  { valor: "todos", etiqueta: "Todos" },
-  { valor: "borrador", etiqueta: "Borradores" },
-  { valor: "publicado", etiqueta: "Publicados" },
-];
 
 export default async function ProductosAdminPage({ searchParams }: PageProps<"/admin/productos">) {
   const admin = await requireAdmin();
   const p = await searchParams;
-  const filtro = FILTROS.find((f) => f.valor === p.estado)?.valor ?? "todos";
+  // Búsqueda (?q=) y filtro (?estado=) validados en el servidor.
+  const filtros = leerFiltrosAdmin(p);
   const aviso = typeof p.aviso === "string" && Object.hasOwn(AVISOS, p.aviso) ? AVISOS[p.aviso] : undefined;
 
   let productos: ProductoAdmin[] | null = null;
   try {
-    productos = await listarProductosAdmin(filtro);
+    productos = await listarProductosAdmin(filtros);
   } catch {
     productos = null;
   }
@@ -48,15 +46,40 @@ export default async function ProductosAdminPage({ searchParams }: PageProps<"/a
           {aviso}
         </p>
       )}
-      <nav aria-label="Filtrar por estado" className="mt-6 flex gap-4 text-[15px]">
-        {FILTROS.map((f) => (
+      {/* GET normal: la búsqueda queda en la URL (?q=) y funciona sin JavaScript. */}
+      <form role="search" action="/admin/productos" className="mt-6 flex max-w-[560px] flex-wrap gap-3">
+        {filtros.estado !== "todos" && <input type="hidden" name="estado" value={filtros.estado} />}
+        <label htmlFor="q" className="sr-only">
+          Buscar por nombre
+        </label>
+        <input
+          id="q"
+          name="q"
+          type="search"
+          maxLength={MAX_BUSQUEDA_ADMIN}
+          defaultValue={filtros.busqueda ?? ""}
+          placeholder="Buscar por nombre (sin acentos también)"
+          className="min-w-0 flex-1 rounded-[12px] border border-line bg-surface-2 px-4 py-2.5 text-[16px] text-text placeholder:text-muted"
+        />
+        <button type="submit" className="min-h-11 rounded-full bg-white/10 px-5 text-[15px] font-medium hover:bg-white/15">
+          Buscar
+        </button>
+        {filtros.busqueda && (
+          <Link href={enlaceListaAdmin({ estado: filtros.estado })} className="inline-flex min-h-11 items-center text-[15px] text-accent hover:underline">
+            Quitar búsqueda
+          </Link>
+        )}
+      </form>
+      <nav aria-label="Filtrar por estado" className="mt-3 flex flex-wrap gap-x-4 text-[15px]">
+        {FILTROS_ADMIN.map((f) => (
           <Link
             key={f.valor}
-            href={f.valor === "todos" ? "/admin/productos" : `/admin/productos?estado=${f.valor}`}
-            aria-current={f.valor === filtro ? "page" : undefined}
-            className={f.valor === filtro ? "font-semibold text-text" : "text-accent hover:underline"}
+            href={enlaceListaAdmin({ estado: f.valor, busqueda: filtros.busqueda })}
+            aria-current={f.valor === filtros.estado ? "page" : undefined}
+            className={`inline-flex min-h-11 items-center ${f.valor === filtros.estado ? "font-semibold text-text" : "text-accent hover:underline"}`}
           >
             {f.etiqueta}
+            {f.valor === "pocas" && <span className="ml-1 text-muted">({POCAS_PIEZAS} o menos)</span>}
           </Link>
         ))}
       </nav>
@@ -64,7 +87,9 @@ export default async function ProductosAdminPage({ searchParams }: PageProps<"/a
       {productos === null ? (
         <p role="alert" className="mt-6 text-muted">No pudimos leer los productos. Recarga la página.</p>
       ) : productos.length === 0 ? (
-        <p className="mt-6 text-muted">No hay productos aquí todavía.</p>
+        <p className="mt-6 text-muted">
+          {filtros.busqueda || filtros.estado !== "todos" ? "Ningún producto coincide." : "No hay productos aquí todavía."}
+        </p>
       ) : (
         <div className="mt-6 overflow-x-auto">
           <table className="w-full min-w-[640px] text-left text-[15px]">
@@ -88,7 +113,9 @@ export default async function ProductosAdminPage({ searchParams }: PageProps<"/a
                   </td>
                   <td className="py-3">{producto.tipo === "carta_suelta" ? "Carta suelta" : "Sellado"}</td>
                   <td className="py-3 text-right tabular-nums">{formatoMXN(producto.precio_centavos)}</td>
-                  <td className="py-3 text-right tabular-nums">{producto.cantidad}</td>
+                  <td className={`py-3 text-right tabular-nums ${producto.cantidad <= POCAS_PIEZAS ? "text-[#ffd60a]" : ""}`}>
+                    {producto.cantidad}
+                  </td>
                   <td className="py-3">
                     <span className={`rounded-full px-2.5 py-1 text-[13px] ${producto.activa ? "bg-[#30d158]/15 text-[#30d158]" : "bg-white/10 text-muted"}`}>
                       {producto.activa ? "Publicado" : "Borrador"}
