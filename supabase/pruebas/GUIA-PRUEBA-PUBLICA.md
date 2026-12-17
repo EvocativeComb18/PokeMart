@@ -118,8 +118,8 @@ terminal**. Copia las líneas que se pidan.
 4. **Terminal:**
    - `[resultado/regreso] pedido=... con_order_id=si|no` → **anota si/no**
      (prueba G).
-   - `[webhook] firma=tal_cual` o `firma=minusculas` → **anota cuál** (prueba
-     E).
+   - `[webhook] firma=ok orden=...` → la firma coincidió (desde el
+     2026-12-17 solo se acepta `data.id` en minúsculas; ver prueba E).
    - `[pagos] pedido=... orden=... confirmar_pago=pagado` → debe salir
      **una sola vez** por pedido; las siguientes deben decir `ya_pagado`.
    - `[correo/pago] pedido=... resultado=enviado`.
@@ -181,12 +181,12 @@ Orders, un cobro rechazado cierra la orden). Lo que antes decía esta guía
    vence (unos 30 min) o puedes crear cada pedido en un navegador distinto y
    cancelarlo ahí.
 
-### E. Webhook con firma real y regla de minúsculas
-- En la prueba A anotaste `[webhook] firma=tal_cual` o `firma=minusculas`.
-- **Esperado:** siempre la misma variante en todos los avisos.
-- En el panel de Mercado Pago (Webhooks → historial de notificaciones), los
-  avisos deben tener respuesta **200**.
-- Con ese dato dejo en el código **solo** la variante correcta.
+### E. Webhook con firma real (RESUELTO el 2026-12-17)
+- La prueba real dio `firma=minusculas` en todos los avisos. El código ya
+  acepta **solo** `data.id` en minúsculas y registra `[webhook] firma=ok`.
+- **Esperado ahora:** `firma=ok` en todos los avisos y ningún
+  `firma_invalida`. En el panel de Mercado Pago (Webhooks → historial de
+  notificaciones), los avisos deben tener respuesta **200**.
 
 ### F. Correo
 - En el buzón de `CORREO_REDIRIGIR_A`: asunto
@@ -252,6 +252,6 @@ Cualquier otra cosa (`pagado` dos veces, `monto_distinto`, `orden_distinta`,
 1. Cierra el túnel (Ctrl+C en su terminal).
 2. En `.env.local` regresa `NEXT_PUBLIC_SITE_URL=http://localhost:3000` y
    reinicia `npm run dev`.
-3. Mándame: las respuestas de E (variante de firma) y G (order_id), las
+3. Mándame: la respuesta de G (order_id), si salió algún `firma_invalida`, las
    líneas `[pagos]`, `[webhook]`, `[correo`, `[mercadopago` y `[resultado` del
    terminal, y cualquier cosa rara con su hora.

@@ -8,11 +8,11 @@ import "server-only";
 // - Texto firmado ("manifest"), en este orden y terminando en ";":
 //     id:<data.id de la URL>;request-id:<header x-request-id>;ts:<ts>;
 //   Si data.id o x-request-id faltan, esa parte se omite.
-// - data.id de las órdenes tiene letras ("ORD01..."). El SDK lo usa tal cual;
-//   una guía antigua de Mercado Pago decía pasarlo a minúsculas. Mientras la
-//   prueba real no lo aclare, se acepta la firma si coincide con data.id tal
-//   cual O en minúsculas (dos candidatos; los dos requieren el secreto).
-//   PENDIENTE: dejar solo el correcto tras la prueba real.
+// - data.id de las órdenes tiene letras ("ORD01..."). Se firma EN MINÚSCULAS:
+//   la prueba real con Mercado Pago (reportada por Fernando el 2026-12-17)
+//   registró firma=minusculas
+//   en TODOS los avisos y ninguno con el id tal cual. Por eso solo se acepta
+//   esa variante (antes se aceptaban las dos mientras se confirmaba).
 // - Algoritmo: HMAC-SHA256 con la clave secreta de "Webhooks > Configurar
 //   notificaciones", resultado en hexadecimal.
 //
@@ -56,34 +56,18 @@ type DatosFirma = {
 };
 
 export function verificarFirma(datos: DatosFirma): boolean {
-  return varianteFirma(datos) !== null;
-}
-
-// Qué variante de data.id coincidió (para la prueba real y dejar solo la
-// correcta): "tal_cual" o "minusculas". null si la firma no es válida.
-// Si data.id no tiene mayúsculas, las dos son iguales y se reporta "tal_cual".
-export function varianteFirma(datos: DatosFirma): "tal_cual" | "minusculas" | null {
-  if (!datos.secreto) return null;
+  if (!datos.secreto) return false;
   const firma = leerFirma(datos.xSignature);
-  if (!firma) return null;
+  if (!firma) return false;
 
-  const dataId = datos.dataId?.trim() || null;
+  // data.id SIEMPRE en minúsculas (confirmado en la prueba real).
+  const dataId = datos.dataId?.trim().toLowerCase() || null;
   const requestId = datos.xRequestId?.trim() || null;
   const recibido = Buffer.from(firma.v1, "hex");
-
-  const candidatos = [dataId];
-  if (dataId && dataId !== dataId.toLowerCase()) candidatos.push(dataId.toLowerCase());
-
-  let variante: "tal_cual" | "minusculas" | null = null;
-  for (const [i, candidato] of candidatos.entries()) {
-    const esperado = createHmac("sha256", datos.secreto)
-      .update(textoFirmado(candidato, requestId, firma.ts))
-      .digest();
-    // Comparación en tiempo constante: tarda lo mismo aunque la firma esté
-    // "casi" bien, para no dar pistas a quien intente adivinarla.
-    if (recibido.length === esperado.length && timingSafeEqual(recibido, esperado)) {
-      variante ??= i === 0 ? "tal_cual" : "minusculas";
-    }
-  }
-  return variante;
+  const esperado = createHmac("sha256", datos.secreto)
+    .update(textoFirmado(dataId, requestId, firma.ts))
+    .digest();
+  // Comparación en tiempo constante: tarda lo mismo aunque la firma esté
+  // "casi" bien, para no dar pistas a quien intente adivinarla.
+  return recibido.length === esperado.length && timingSafeEqual(recibido, esperado);
 }

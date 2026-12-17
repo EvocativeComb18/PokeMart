@@ -30,6 +30,17 @@ export function registrarError(contexto: string, error?: unknown, extra: Extra =
   console.error(partes.join(" "));
 }
 
+// Aviso: algo no salió como debía pero la tienda sigue funcionando (por
+// ejemplo, el límite por IP falló abierto). console.warn, no console.error:
+// en `next dev` un console.error sale como alerta roja en la página.
+export function registrarAviso(contexto: string, extra: Extra = {}) {
+  const partes = [`[${contexto}]`];
+  for (const [clave, valor] of Object.entries(extra)) {
+    if (valor !== undefined && valor !== null) partes.push(`${clave}=${valor}`);
+  }
+  console.warn(partes.join(" "));
+}
+
 export function registrarInfo(contexto: string, extra: Extra) {
   const partes = [`[${contexto}]`];
   for (const [clave, valor] of Object.entries(extra)) {

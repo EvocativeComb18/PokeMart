@@ -1,7 +1,7 @@
 // Pruebas locales del límite por IP (datos falsos, sin red ni base).
 // Uso: node pruebas/correr.cjs pruebas/limite/prueba-limite-ip.ts
 
-import { claveIp, limitar, LIMITES, mensajeLimite, normalizarIp, type DependenciasLimite } from "@/lib/limite-ip";
+import { claveIp, limitar, LIMITES, mensajeLimite, normalizarIp, reiniciarAvisosLimite, type DependenciasLimite } from "@/lib/limite-ip";
 
 let fallas = 0;
 const ok = (c: boolean, n: string) => {
@@ -26,7 +26,11 @@ function deps(o: Partial<DependenciasLimite> & { respuesta?: { permitido: boolea
 }
 
 async function main() {
-  const silencio = () => { const e = console.error, i = console.info; console.error = () => {}; console.info = () => {}; return () => { console.error = e; console.info = i; }; };
+  const silencio = () => {
+    const e = console.error, i = console.info, w = console.warn;
+    console.error = () => {}; console.info = () => {}; console.warn = () => {};
+    return () => { console.error = e; console.info = i; console.warn = w; };
+  };
 
   ok(normalizarIp("2806:2f0:9020:1234:abcd:1:2:3") === "2806:2f0:9020:1234::/64", "IPv6: se usa el bloque /64");
   ok(normalizarIp("2806:2f0:9020:1234::1") === normalizarIp("2806:2f0:9020:1234:ffff::9"), "IPv6: dos direcciones del mismo /64 dan la misma clave");
@@ -89,6 +93,21 @@ async function main() {
   r = await limitar("login", x.d);
   res();
   ok(!r.permitido, "producción, falla la base: el login falla CERRADO");
+
+  // Falla abierto: aviso (console.warn, no console.error), una vez por cubeta.
+  reiniciarAvisosLimite();
+  const avisos: string[] = []; const errores: string[] = [];
+  const cw = console.warn, ce2 = console.error;
+  console.warn = (...a) => avisos.push(a.join(" ")); console.error = (...a) => errores.push(a.join(" "));
+  await limitar("cotizar", deps({ lanza: true }).d);
+  await limitar("cotizar", deps({ lanza: true }).d);
+  await limitar("cotizar", deps({ secreto: () => undefined, lanza: true }).d);
+  await limitar("resultado", deps({ lanza: true }).d);
+  console.warn = cw; console.error = ce2;
+  ok(avisos.length === 2 && errores.length === 0
+     && avisos[0] === "[limite_ip/abierto] codigo=PGRST202 cubeta=cotizar"
+     && avisos[1].includes("cubeta=resultado"),
+    "falla abierto: aviso (warn, no error), una sola vez por cubeta");
 
   console.log(fallas === 0 ? "TODAS OK" : `${fallas} FALLA(S)`);
   process.exit(fallas ? 1 : 0);

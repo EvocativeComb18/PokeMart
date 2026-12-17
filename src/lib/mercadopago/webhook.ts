@@ -23,7 +23,7 @@ import "server-only";
 
 import { registrarError, registrarInfo } from "@/lib/registro";
 import { ID_MP } from "./api";
-import { varianteFirma } from "./firma";
+import { verificarFirma } from "./firma";
 import { procesarOrden } from "./procesar-orden";
 
 export type DependenciasWebhook = {
@@ -73,19 +73,18 @@ export async function manejarAviso(
     return respuesta(500);
   }
 
-  const variante = varianteFirma({
+  const firmaValida = verificarFirma({
     xSignature: request.headers.get("x-signature"),
     xRequestId: request.headers.get("x-request-id"),
     dataId,
     secreto,
   });
-  if (!variante) {
+  if (!firmaValida) {
     registrarInfo("webhook", { resultado: "firma_invalida" });
     return respuesta(401);
   }
-  // Solo la variante de data.id que coincidió (PENDIENTE de la prueba real:
-  // dejar una sola). Nunca la firma ni la clave.
-  registrarInfo("webhook", { firma: variante, orden: dataId && ID_MP.test(dataId) ? dataId : null });
+  // Nunca la firma ni la clave; solo el id de la orden.
+  registrarInfo("webhook", { firma: "ok", orden: dataId && ID_MP.test(dataId) ? dataId : null });
 
   if (tipo !== "order" || !dataId || !ID_MP.test(dataId)) {
     registrarInfo("webhook", { resultado: "ignorado", tipo: tipo?.slice(0, 40) ?? "ninguno" });

@@ -1,11 +1,13 @@
 "use client";
 
 // Fotos de un producto en el panel: subir una nueva y quitar las que hay.
-// Todo lo decide el servidor (fotos-acciones.ts): tipo real por los primeros
-// bytes, 5 MB, nombre uuid, admin. Aquí solo se elige el archivo.
+// Todo lo decide el servidor: subir va al Route Handler solo para admin
+// POST /admin/fotos/subir (tipo real por los primeros bytes, 4 MB, nombre
+// uuid, admin, mismo origen); quitar es una Server Action
+// (fotos-acciones.ts). Aquí solo se elige el archivo.
 
-import { useActionState, useState } from "react";
-import { quitarFoto, subirFoto, type EstadoFotos } from "@/app/admin/productos/fotos-acciones";
+import { useActionState, useState, type FormEvent } from "react";
+import { quitarFoto, type EstadoFotos } from "@/app/admin/productos/fotos-acciones";
 import { ProductoImagen } from "@/components/producto-imagen";
 import type { Tipo } from "@/types/producto";
 
@@ -26,9 +28,29 @@ export function GestorFotos({
   tipo: Tipo;
   maximo: number;
 }) {
-  const [estadoSubir, subir, subiendo] = useActionState<EstadoFotos, FormData>(subirFoto, {});
+  const [errorSubir, setErrorSubir] = useState<string | null>(null);
+  const [subiendo, setSubiendo] = useState(false);
   // Aviso inmediato si la foto pesa más de 4 MB (el servidor lo vuelve a revisar).
   const [muyGrande, setMuyGrande] = useState(false);
+
+  async function subir(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setErrorSubir(null);
+    setSubiendo(true);
+    try {
+      const r = await fetch("/admin/fotos/subir", { method: "POST", body: new FormData(e.currentTarget) });
+      const datos = (await r.json().catch(() => null)) as { ok?: boolean; destino?: string; error?: string } | null;
+      if (r.ok && datos?.ok && typeof datos.destino === "string" && datos.destino.startsWith("/admin/productos/")) {
+        // Recarga completa: el formulario recibe el updated_at nuevo.
+        window.location.assign(datos.destino);
+        return;
+      }
+      setErrorSubir(datos?.error ?? "No pudimos guardar la foto. Intenta de nuevo en un momento.");
+    } catch {
+      setErrorSubir("No pudimos conectar con la tienda. Revisa tu conexión e intenta de nuevo.");
+    }
+    setSubiendo(false);
+  }
   return (
     <section aria-labelledby="titulo-fotos" className="mt-12 max-w-[640px]">
       <h2 id="titulo-fotos" className="text-[24px] font-semibold">
@@ -50,7 +72,7 @@ export function GestorFotos({
       )}
 
       {fotos.length < maximo && (
-        <form action={subir} className="mt-6 space-y-3">
+        <form onSubmit={subir} className="mt-6 space-y-3">
           <input type="hidden" name="id" value={id} />
           <input type="hidden" name="actualizado_en" value={actualizadoEn} />
           <label htmlFor="foto" className="block text-[15px] text-[#c7c7cc]">
@@ -70,9 +92,9 @@ export function GestorFotos({
               La foto pesa más de 4 MB. Reduce su tamaño antes de subirla.
             </p>
           )}
-          {estadoSubir.error && (
+          {errorSubir && (
             <p role="alert" className="text-[13px] text-[#ff6961]">
-              {estadoSubir.error}
+              {errorSubir}
             </p>
           )}
           <button

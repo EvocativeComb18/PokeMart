@@ -85,10 +85,13 @@ const nextConfig: NextConfig = {
     // código. Eso hacía que el log repitiera "confirmar_pago=pagado" sin
     // llamar de verdad a la base. Apagado: cada línea del log es una llamada real.
     serverComponentsHmrCache: false,
-    // Subir fotos desde el panel (máximo 4 MB por foto, más el formulario).
-    // Vercel corta en 4.5 MB. OJO: este límite aplica a TODAS las Server
-    // Actions (también las públicas); el límite por IP sigue pendiente.
-    serverActions: { bodySizeLimit: "4.5mb" },
+    // Límite de TODAS las Server Actions (también las públicas: checkout,
+    // carrito, login). Los formularios más grandes (producto del panel, con
+    // descripción de 2000 caracteres) pesan unos pocos KB. Las fotos ya NO
+    // pasan por aquí: van por el Route Handler solo para admin
+    // POST /admin/fotos/subir, con su propio límite de 4 MB
+    // (src/lib/admin/subida-foto-http.ts). Auditoría, hallazgo B4.
+    serverActions: { bodySizeLimit: "128kb" },
   },
   turbopack: {
     rules: {

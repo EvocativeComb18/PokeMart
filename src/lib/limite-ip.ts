@@ -27,7 +27,7 @@ import "server-only";
 
 import { createHmac } from "node:crypto";
 import { headers } from "next/headers";
-import { registrarError, registrarInfo } from "@/lib/registro";
+import { registrarAviso, registrarError, registrarInfo } from "@/lib/registro";
 import { clienteServicio } from "@/lib/supabase/servicio";
 
 export type Cubeta = "crear_pedido" | "cotizar" | "resultado" | "espera" | "login" | "completar";
@@ -103,6 +103,11 @@ export function claveIp(ip: string, secreto: string): string {
   return createHmac("sha256", secreto).update(normalizarIp(ip)).digest("hex");
 }
 
+// Solo para pruebas: olvida qué avisos ya se registraron.
+export function reiniciarAvisosLimite() {
+  yaRegistrado.clear();
+}
+
 export async function limitar(cubeta: Cubeta, deps: DependenciasLimite = reales): Promise<ResultadoLimite> {
   const regla = LIMITES[cubeta];
   const produccion = deps.produccion();
@@ -111,11 +116,11 @@ export async function limitar(cubeta: Cubeta, deps: DependenciasLimite = reales)
       registrarError("limite_ip/cerrado", { code: codigo }, { cubeta });
       return { permitido: false, reintentarEn: 60, motivo: "error" };
     }
-    // Una vez por código y cubeta en este servidor (en desarrollo, sin la
-    // 0010, pasaría en cada petición).
-    if (!yaRegistrado.has(`${codigo}:${cubeta}`)) {
-      yaRegistrado.add(`${codigo}:${cubeta}`);
-      registrarError("limite_ip/abierto", { code: codigo }, { cubeta });
+    // Aviso (console.warn, no alerta roja de Next), UNA vez por cubeta en
+    // este servidor: sin la 0010 o sin secreto pasaría en cada petición.
+    if (!yaRegistrado.has(cubeta)) {
+      yaRegistrado.add(cubeta);
+      registrarAviso("limite_ip/abierto", { codigo, cubeta });
     }
     return { permitido: true };
   };
