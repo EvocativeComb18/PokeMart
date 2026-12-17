@@ -12,7 +12,15 @@
 --    nadie). Solo pedidos 'enviado' o 'cancelado' y sin revisión abierta: un
 --    pedido pendiente, pagado sin enviar o en revisión todavía necesita la
 --    dirección o el correo.
---    Respuestas: anonimizado | ya_anonimizado | no_permitido | en_revision | no_existe
+--    Además, no antes de tiempo (revisión independiente, 2026-12-17):
+--    · 'enviado': solo 1 día después de enviado y sin el correo de envío en
+--      curso (ese correo lleva la guía).
+--    · 'cancelado' que tuvo orden de Mercado Pago: solo 30 días después de
+--      cancelado. Un pago en proceso puede acreditarse después de cancelar y
+--      confirmar_pago volvería a marcar el pedido pagado: necesitaría la
+--      dirección. Sin orden de Mercado Pago no puede llegar ningún pago.
+--    Respuestas: anonimizado | ya_anonimizado | no_permitido | en_revision |
+--                muy_reciente | no_existe
 --    Errores: 'no_autorizado' (42501).
 -- 2. depurar_pedidos_antiguos(): la corre pg_cron UNA vez al día. Anonimiza
 --    los pedidos enviados o cancelados (sin revisión abierta) cuya fecha de
@@ -134,6 +142,14 @@ begin
   if v.anonimizado_en is not null then return 'ya_anonimizado'; end if;
   if v.estado not in ('enviado', 'cancelado') then return 'no_permitido'; end if;
   if v.requiere_revision then return 'en_revision'; end if;
+  if v.estado = 'enviado'
+     and (v.enviado_en > now() - interval '1 day' or v.correo_envio_reclamado_en is not null) then
+    return 'muy_reciente';
+  end if;
+  if v.estado = 'cancelado' and v.mp_orden_id is not null
+     and v.cancelado_en > now() - interval '30 days' then
+    return 'muy_reciente';
+  end if;
 
   perform public.pedido_anonimizar_datos(p_pedido, (select auth.uid()));
   return 'anonimizado';

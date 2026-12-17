@@ -44,7 +44,7 @@ function formulario(bytes: Uint8Array = JPG): FormData {
 function peticion(o: Partial<PeticionFoto> & { leido?: { v: boolean } } = {}): PeticionFoto {
   return {
     origen: SITIO,
-    origenSitio: SITIO,
+    origenesSitio: [SITIO],
     largo: "2048",
     leerFormulario: async () => { if (o.leido) o.leido.v = true; return formulario(); },
     ...o,

@@ -9,7 +9,7 @@
 -- suma piezas que se deshacen al final).
 --
 -- Resultado esperado: un "ERROR" que empieza con
--- "RESULTADO DE LAS PRUEBAS 0011" y donde las 14 líneas dicen OK.
+-- "RESULTADO DE LAS PRUEBAS 0011" y donde las 15 líneas dicen OK.
 
 begin;
 
@@ -119,10 +119,32 @@ begin
   perform set_config('role', 'none', true);
   r := r || case when v_res = 'no_existe' then 'OK   ' else 'FALLA' end || ' 6. pedido inexistente: no_existe' || E'\n';
 
-  -- 7. Enviado: se borran los datos personales y se conservan montos, productos y estado.
+  -- 6b. Recién enviado (menos de 1 día) o cancelado con orden de Mercado
+  --     Pago hace menos de 30 días: muy_reciente y datos intactos.
   perform set_config('role', 'authenticated', true);
   perform public.admin_marcar_enviado(v_enviado, 'Estafeta', 'GUIA 11 PRUEBA');
+  v_res := public.anonimizar_pedido(v_enviado);
   perform set_config('role', 'none', true);
+  declare
+    v_con_orden uuid;
+    v_res2 text;
+  begin
+    v_con_orden := public.crear_pedido(jsonb_build_array(jsonb_build_object('id', v_pika, 'cantidad', 1)),
+      v_c || jsonb_build_object('email', 'p11.h@example.com', 'telefono', '5500000119'), 15000, 30);
+    perform public.registrar_orden(v_con_orden, 'ORD11H', 'https://www.mercadopago.com.mx/checkout/v1/redirect?pref_id=p11');
+    perform public.cancelar_pedido_pendiente(v_con_orden);
+    perform set_config('role', 'authenticated', true);
+    v_res2 := public.anonimizar_pedido(v_con_orden);
+    perform set_config('role', 'none', true);
+    r := r || case when v_res = 'muy_reciente' and v_res2 = 'muy_reciente'
+                    and (select count(*) from public.pedidos where id in (v_enviado, v_con_orden) and anonimizado_en is null) = 2
+               then 'OK   ' else 'FALLA' end
+           || ' 6b. recién enviado o cancelado con orden de MP reciente: muy_reciente (' || v_res || '/' || v_res2 || ')' || E'\n';
+  end;
+
+  -- 7. Enviado hace más de 1 día: se borran los datos personales y se
+  --    conservan montos, productos y estado.
+  update public.pedidos set enviado_en = now() - interval '2 days', correo_envio_reclamado_en = null where id = v_enviado;
   select jsonb_agg(jsonb_build_object('p', producto_id, 'c', cantidad, 's', subtotal_centavos) order by id)
     into v_items_antes from public.pedido_items where pedido_id = v_enviado;
   perform set_config('role', 'authenticated', true);

@@ -3,6 +3,7 @@ import Link from "next/link";
 import { DatoNegocio, DocumentoLegal } from "@/components/legal";
 import { tituloPagina } from "@/config/marca";
 import { datosPendientes, NEGOCIO } from "@/config/negocio";
+import { correoConfigurado } from "@/lib/correo/resend";
 import { formatoMXN } from "@/lib/dinero";
 import { ENVIO_FIJO_CENTAVOS } from "@/lib/envio";
 import { VIGENCIA_PEDIDO_MINUTOS } from "@/lib/pedidos/reglas";
@@ -48,10 +49,12 @@ export default function EnviosPage() {
           Paquetería:{" "}
           <DatoNegocio dato={NEGOCIO.paqueterias}>{(p) => p.join(", ")}</DatoNegocio>.
         </li>
-        <li>
-          Cuando sale, te mandamos un correo con la paquetería y el número de guía para que lo sigas
-          en el sitio de la paquetería.
-        </li>
+        {correoConfigurado() && (
+          <li>
+            Cuando sale, te mandamos un correo con la paquetería y el número de guía para que lo
+            sigas en el sitio de la paquetería.
+          </li>
+        )}
       </ul>
 
       <h2>Si hay un problema con tu pedido</h2>

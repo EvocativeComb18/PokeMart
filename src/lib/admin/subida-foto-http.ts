@@ -25,7 +25,8 @@ export const MAX_BYTES_PETICION_FOTO = MAX_BYTES_FOTO + 64 * 1024;
 
 export type PeticionFoto = {
   origen: string | null; // cabecera Origin
-  origenSitio: string; // origen del propio sitio (protocolo + host)
+  /** Orígenes del propio sitio (protocolo + host). En producción, uno solo. */
+  origenesSitio: string[];
   largo: string | null; // cabecera Content-Length
   leerFormulario: () => Promise<FormData>;
 };
@@ -44,7 +45,7 @@ export async function manejarSubidaFoto(
   deps: DependenciasFotos,
 ): Promise<RespuestaFoto> {
   // 1. Mismo origen.
-  if (!peticion.origen || peticion.origen !== peticion.origenSitio) {
+  if (!peticion.origen || !peticion.origenesSitio.includes(peticion.origen)) {
     return { status: 403, cuerpo: { ok: false, error: ERRORES.origen } };
   }
 

@@ -99,7 +99,9 @@ export default function PrivacidadPage() {
         <li>
           <strong>Resend</strong>, para enviarte los correos de tu pedido: tu correo electrónico y
           el contenido del correo (número de pedido, productos, total y, en el aviso de envío,
-          paquetería y número de guía). No incluye tu nombre, teléfono ni dirección.
+          paquetería y número de guía). No incluye tu nombre, teléfono ni dirección.{" "}
+          <Pendiente>desactivar en Resend el seguimiento de clics y de aperturas de los correos
+          antes de lanzar o, si se deja activo, explicarlo aquí</Pendiente>
         </li>
         <li>
           <strong>Supabase</strong> (base de datos) y <strong>Vercel</strong> (servidores del
@@ -122,11 +124,13 @@ export default function PrivacidadPage() {
       <h2>5. Cuánto tiempo los guardamos</h2>
       <p>
         Guardamos tus datos de contacto y tu dirección mientras los necesitamos para entregar tu
-        pedido y atender aclaraciones. Cuando el pedido ya se entregó o se canceló, los conservamos{" "}
+        pedido y atender aclaraciones. Cuando el pedido ya se envió o se canceló, los conservamos{" "}
         <DatoNegocio dato={NEGOCIO.plazoConservacionDatosDias}>{(d) => `${d} días`}</DatoNegocio>{" "}
         y después los <strong>anonimizamos</strong>: borramos tu nombre, correo, teléfono y
         dirección, y solo conservamos los datos de la venta (número de pedido, fechas, productos,
-        montos y estado de la República) para nuestras obligaciones fiscales y contables.
+        montos y estado de la República) para nuestras obligaciones fiscales y contables. Si un
+        pedido tiene una aclaración abierta (por ejemplo, un reembolso), conservamos sus datos
+        hasta resolverla.
       </p>
 
       <h2>6. Cookies y almacenamiento en tu navegador</h2>

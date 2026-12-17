@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { DatoNegocio, DocumentoLegal } from "@/components/legal";
 import { MARCA, textoIndependiente, tituloPagina } from "@/config/marca";
 import { datosPendientes, NEGOCIO } from "@/config/negocio";
+import { correoConfigurado } from "@/lib/correo/resend";
 import { formatoMXN } from "@/lib/dinero";
 import { ENVIO_FIJO_CENTAVOS } from "@/lib/envio";
 import { MAX_CANTIDAD_POR_PRODUCTO } from "@/lib/carrito/reglas";
@@ -26,7 +27,8 @@ export default function PreguntasPage() {
     <DocumentoLegal titulo="Preguntas frecuentes" actualizado="17 de diciembre de 2026" borrador={incompleta}>
       <Pregunta titulo="¿Cómo compro?">
         Agrega los productos al carrito, revisa el total y continúa al pago. Escribe tus datos de
-        envío y paga en Mercado Pago. Cuando se confirme el pago te llega un correo.
+        envío y paga en Mercado Pago.
+        {correoConfigurado() && " Cuando se confirme el pago te llega un correo."}
       </Pregunta>
 
       <Pregunta titulo="¿Cómo puedo pagar?">
@@ -44,8 +46,9 @@ export default function PreguntasPage() {
       </Pregunta>
 
       <Pregunta titulo='Mi pago dice "en proceso". ¿Qué hago?'>
-        Nada: no vuelvas a pagar. Mercado Pago lo sigue revisando y te avisamos por correo. Tu pedido
-        no se prepara hasta que el pago se acredite.
+        Nada: no vuelvas a pagar. Mercado Pago lo sigue revisando
+        {correoConfigurado() ? " y te avisamos por correo." : "; puedes ver el estado en la página de tu pedido."} Tu
+        pedido no se prepara hasta que el pago se acredite.
       </Pregunta>
 
       <Pregunta titulo="¿Puedo cancelar mi pedido?">
@@ -61,8 +64,8 @@ export default function PreguntasPage() {
 
       <Pregunta titulo="¿Cuándo sale mi pedido y con qué paquetería?">
         En <DatoNegocio dato={NEGOCIO.tiempoDespacho} /> después de confirmar el pago, por{" "}
-        <DatoNegocio dato={NEGOCIO.paqueterias}>{(p) => p.join(", ")}</DatoNegocio>. Te mandamos el
-        número de guía por correo.
+        <DatoNegocio dato={NEGOCIO.paqueterias}>{(p) => p.join(", ")}</DatoNegocio>.
+        {correoConfigurado() && " Te mandamos el número de guía por correo."}
       </Pregunta>
 
       <Pregunta titulo="Mi pedido llegó dañado o no es lo que pedí">

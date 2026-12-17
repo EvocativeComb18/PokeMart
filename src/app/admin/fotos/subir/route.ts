@@ -24,11 +24,22 @@ const reales: DependenciasFotos = {
   nuevoNombre: () => randomUUID(),
 };
 
+// Orígenes aceptados: el de la propia petición. Solo en `next dev` se suma
+// el host que ve el navegador con http y https: detrás de un túnel
+// (trycloudflare) el navegador manda https:// aunque al servidor le llegue
+// http://, y desde el celular en la red local llega la IP de la Mac.
+function origenesSitio(request: Request): string[] {
+  const propio = new URL(request.url).origin;
+  if (process.env.NODE_ENV !== "development") return [propio];
+  const host = (request.headers.get("x-forwarded-host") ?? request.headers.get("host") ?? "").split(",")[0].trim();
+  return /^[A-Za-z0-9.:[\]-]{1,255}$/.test(host) ? [propio, `https://${host}`, `http://${host}`] : [propio];
+}
+
 export async function POST(request: Request) {
   const { status, cuerpo } = await manejarSubidaFoto(
     {
       origen: request.headers.get("origin"),
-      origenSitio: new URL(request.url).origin,
+      origenesSitio: origenesSitio(request),
       largo: request.headers.get("content-length"),
       leerFormulario: () => request.formData(),
     },
