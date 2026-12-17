@@ -1,6 +1,8 @@
-# Guía para poner PokeMart en producción
+# Guía para poner la tienda en producción
 
-Escrita el 2026-12-15 para Fernando. Hazla **en orden**, con calma y sin
+Escrita el 2026-12-15 para Fernando; actualizada el 2026-12-17 (migraciones
+0011 y 0012, marca y datos del negocio, pagos acreditados tarde, respaldos y
+monitoreo). Hazla **en orden**, con calma y sin
 saltarte pasos. Cada parte dice **qué hacer**, **cómo verificar** y **qué NO
 hacer**.
 
@@ -10,9 +12,10 @@ Reglas de oro:
   chat, nunca en git.
 - **Nada de datos de prueba en producción:** ni productos `[EJEMPLO]` ni
   pedidos de prueba. La base de producción empieza vacía.
-- **Antes de empezar:** las migraciones 0009 y 0010 deben estar revisadas y
-  aplicadas y probadas en DESARROLLO (con sus scripts de pruebas). Si no,
-  detente aquí.
+- **Antes de empezar:** todas las migraciones que vayas a correr deben estar
+  revisadas, aplicadas y probadas en DESARROLLO (con sus scripts de pruebas).
+  Al 2026-12-17: 0001 a 0010 sí; **0011 y 0012 están escritas, sin aplicar**:
+  no las corras en producción hasta que pasen en desarrollo.
 
 ---
 
@@ -24,8 +27,13 @@ Reglas de oro:
 - [ ] Acceso a la cuenta **real** de Mercado Pago de Javi (con él presente o
       que él haga los pasos de credenciales).
 - [ ] Cuenta de **Resend** con acceso al DNS del dominio.
-- [ ] Datos legales de Javi para `/terminos` y `/privacidad` (todos los
-      `[PENDIENTE: ...]`) y la revisión de una persona abogada.
+- [ ] **Datos del negocio** de Javi llenos en `src/config/negocio.ts` y el
+      dominio en `src/config/marca.ts`. Revisa con
+      `npm run prelanzamiento`: debe decir "OK". **El build de producción
+      FALLA** si queda algo `[PENDIENTE]` (script `prebuild`), así que esto
+      es obligatorio antes del primer despliegue a producción.
+- [ ] Revisión de `/terminos` y `/privacidad` por una persona abogada, y su
+      visto bueno para quitar el "Borrador" y el `noindex`.
 - [ ] Rama lista: los cambios revisados y fusionados a `main` (el merge lo
       haces tú).
 
@@ -49,8 +57,17 @@ Reglas de oro:
    - activa **Leaked password protection** (protección de contraseñas
      filtradas);
    - activa **MFA (TOTP)**.
+4. **Mismas opciones de proyecto que desarrollo** (las migraciones dependen
+   de ellas; ver "Migraciones desde cero" en CLAUDE.md):
+   - la opción que **activa RLS sola en las tablas nuevas** (crea la función
+     `rls_auto_enable` y el disparador `ensure_rls`);
+   - la opción de la API que **NO expone automáticamente** las tablas y
+     funciones nuevas (en desarrollo, las tablas nuevas no reciben permisos
+     de lectura ni escritura para la API y las funciones nuevas no se pueden
+     ejecutar sin un `grant`).
+   Si dudas, al final del paso 1.1 la comparación con desarrollo lo dirá.
 
-### 1.1 Correr las migraciones 0001 a 0010, EN ORDEN
+### 1.1 Correr las migraciones 0001 a 0010 (y 0011, 0012 cuando estén aprobadas), EN ORDEN
 
 En **SQL Editor → New query**, pega el archivo completo de cada migración
 (desde `supabase/migrations/`), córrelo y verifica antes de pasar a la
@@ -68,6 +85,8 @@ siguiente. Si alguna da error, **detente** y no sigas.
 | 0008 | `0008_admin_pedidos_fotos.sql` | `select id, public, file_size_limit from storage.buckets;` y `select count(*) from pg_policies where schemaname='storage' and policyname like 'productos_fotos_%';` | bucket `productos`, `true`, `5242880`; y `4` |
 | 0009 | `0009_cancelar_pagado_y_contador.sql` | `select to_regprocedure('public.admin_cancelar_pedido_pagado(uuid,text)'), to_regprocedure('public.reclamar_correo_proceso(uuid)');` | dos valores no vacíos |
 | 0010 | `0010_limite_por_ip.sql` | `select jobname from cron.job where jobname = 'limpiar-limites-peticiones';` y `select to_regclass('public.limites_peticiones');` | una fila; no vacío |
+| 0011 | `0011_anonimizar_pedidos.sql` (**solo cuando esté aprobada y probada en desarrollo**) | `select plazo_conservacion_dias from public.ajustes_privacidad;` y `select jobname from cron.job where jobname = 'depurar-pedidos-antiguos';` | `null` (hasta que el abogado dé el plazo); una fila |
+| 0012 | `0012_permisos_y_politicas.sql` (**ídem**) | `select policyname, roles from pg_policies where tablename = 'productos' and cmd = 'SELECT';` | `productos_lectura_anon {anon}` y `productos_lectura_autenticado {authenticated}` |
 
 Al final:
 - `select tablename, rowsecurity from pg_tables where schemaname = 'public';`
@@ -76,6 +95,16 @@ Al final:
   RLS).
 - **NO corras** los scripts de `supabase/pruebas/` en producción (usan
   productos de ejemplo). Se corren solo en desarrollo.
+- **Compara el esquema con desarrollo:** corre `pruebas/comparar-esquema.sql`
+  (solo lee) en producción y en desarrollo, y compara la última fila
+  (`TOTAL`). Si es distinta, guarda las dos salidas y compáralas
+  (`diff a.txt b.txt`) para ver qué cambió. Deben coincidir si las dos tienen
+  las mismas migraciones. Si producción tiene una migración que desarrollo no
+  (o al revés), primero empareja.
+- **Plazo de conservación (0011):** se queda en `null` hasta que el abogado
+  lo decida. Entonces:
+  `update public.ajustes_privacidad set plazo_conservacion_dias = <días>;`
+  y el MISMO número en `src/config/negocio.ts` (`plazoConservacionDatosDias`).
 
 ### 1.2 Usuario admin de Javi
 
@@ -112,7 +141,7 @@ archivos a mano: se suben desde el panel.
 | `MERCADOPAGO_ACCESS_TOKEN` | **cuenta real de Javi** | usuario vendedor de **prueba** | vendedor de prueba | access token |
 | `MERCADOPAGO_WEBHOOK_SECRET` | clave del webhook de la **cuenta real** | la de la app de prueba | la de prueba | firma de avisos |
 | `RESEND_API_KEY` | llave de Resend (con dominio verificado) | llave de prueba o vacío | la tuya de prueba | correo |
-| `CORREO_REMITENTE` | `PokeMart <pedidos@tudominio>` | igual o vacío | `PokeMart <onboarding@resend.dev>` | remitente |
+| `CORREO_REMITENTE` | `<Nombre de la tienda> <pedidos@tudominio>` | igual o vacío | `<Nombre> <onboarding@resend.dev>` | remitente (el nombre visible igual al de `src/config/marca.ts`) |
 | `CORREO_REDIRIGIR_A` | **VACÍO** (se ignora en producción) | tu correo | tu correo | solo pruebas |
 | `LIMITE_IP_SECRETO` | valor aleatorio largo **nuevo** | otro valor | otro valor | HMAC de la IP |
 
@@ -164,8 +193,9 @@ archivos a mano: se suben desde el panel.
    id del pedido y agregaba un píxel).
 4. **API Keys → Create** → con permiso solo de envío → a Vercel (Production)
    como `RESEND_API_KEY`.
-5. `CORREO_REMITENTE` = `PokeMart <pedidos@tudominio>` (del dominio
-   verificado). `CORREO_REDIRIGIR_A` vacío.
+5. `CORREO_REMITENTE` = `<Nombre de la tienda> <pedidos@tudominio>` (del
+   dominio verificado; el nombre como en `src/config/marca.ts`).
+   `CORREO_REDIRIGIR_A` vacío.
 
 ---
 
@@ -181,9 +211,13 @@ archivos a mano: se suben desde el panel.
   producción**. En desarrollo, para borrar pedidos de prueba hay que borrar
   primero sus eventos e items (por `on delete restrict`); pídeme el SQL
   revisado cuando lo quieras hacer.
-- **Textos legales:** completa los `[PENDIENTE: ...]` de `/terminos` y
-  `/privacidad`, pásalos por una persona abogada, y entonces quita el aviso
-  de "Borrador" y el `noindex` (me lo pides y lo hago).
+- **Datos del negocio y textos legales:** los datos de Javi se llenan en
+  `src/config/negocio.ts` (de ahí los leen `/terminos`, `/privacidad`,
+  `/envios-y-devoluciones`, `/preguntas-frecuentes`, el pie y los correos).
+  `npm run prelanzamiento` lista lo que falta, incluidos los `[PENDIENTE]`
+  legales escritos en las páginas. Pásalos por una persona abogada y
+  entonces quita el aviso de "Borrador" y el `noindex` (me lo pides y lo
+  hago).
 
 ---
 
@@ -197,7 +231,7 @@ Con el sitio en el dominio real:
    - Debe llegar a "¡Gracias!" y el correo de confirmación **a tu correo real**
      (no redirigido).
    - En Vercel → **Logs**: `[pagos] … confirmar_pago=pagado` una sola vez y
-     `[webhook] firma=…` (sin `firma_invalida`).
+     `[webhook] firma=ok` (sin `firma_invalida`).
 3. [ ] En el panel: marca el pedido como **enviado** con una guía de prueba
        → llega el correo "va en camino".
 4. [ ] **Reembolso:** en el panel de Mercado Pago de Javi, reembolsa ese
@@ -217,6 +251,36 @@ Con el sitio en el dominio real:
 
 ---
 
+### 6.1 Qué pasa si un pago se acredita DESPUÉS de que el pedido venció
+
+Decisión de Fernando (2026-12-17): `liberar_pedidos_vencidos` **no** espera a
+los pagos en proceso. Un pedido sin pagar se cancela a los 30 minutos y sus
+piezas vuelven al catálogo, aunque Mercado Pago siga revisando el pago. Si
+ese pago se acredita después, `confirmar_pago` (versión de la 0008) hace
+exactamente esto:
+
+1. Revisa que el cobro esté aprobado, en MXN y por el total exacto (si no,
+   el pedido va a revisión y nada más).
+2. Intenta **volver a apartar TODAS** las piezas del pedido (todo o nada).
+   No revisa si el producto sigue publicado.
+3. **Si alcanzan:** el pedido pasa a `pagado` (en el registro:
+   `confirmar_pago=pagado_tras_vencer`), sale el correo de pago y se envía
+   como cualquier otro.
+4. **Si falta alguna pieza:**
+   - no se descuenta nada y el pedido sigue `cancelado`;
+   - queda **En revisión** con el motivo `pagado_sin_stock` (registro:
+     `confirmar_pago=pagado_sin_stock`);
+   - no sale correo de pago.
+
+**La tienda NO reembolsa sola.** En el caso 4, Javi:
+1. ve el pedido en el panel, en "En revisión";
+2. reembolsa el pago **a mano** en el panel de Mercado Pago;
+3. avisa al cliente;
+4. resuelve la revisión en el panel con una nota (por ejemplo, "Reembolsado
+   en MP el 20/12").
+
+---
+
 ## 7. Plan de reversa (si algo sale mal)
 
 - **El sitio falla después de un despliegue:** Vercel → **Deployments** →
@@ -231,9 +295,145 @@ Con el sitio en el dominio real:
 - **Una migración falló a la mitad:** cada migración va entre `begin` y
   `commit`: si dio error, no se aplicó nada. Corrige y vuelve a correrla.
   **Nunca** corras a mano un `drop` en producción sin revisarlo conmigo.
-- **Respaldo de la base:** con el proyecto de Supabase en plan **Pro** hay
-  respaldos diarios (en el plan gratuito no): se recomienda Pro para
-  producción. Antes de cada migración en producción, revisa en
-  **Database → Backups** que haya uno reciente.
+- **Respaldo de la base:** ver la sección 8. Antes de cada migración en
+  producción, revisa en **Database → Backups** que haya uno reciente (plan
+  Pro) o haz un respaldo manual.
 - **Llave filtrada:** genera una nueva en su servicio (Supabase, Mercado
   Pago, Resend), cámbiala en Vercel, vuelve a desplegar y revoca la vieja.
+
+---
+
+## 8. Respaldos
+
+Sin servicios nuevos: lo que da Supabase más un respaldo manual.
+
+### 8.1 Qué incluye cada plan de Supabase
+
+Datos consultados el 2026-12-17 en la documentación de Supabase. Los precios
+y plazos cambian: **confírmalos** en supabase.com/pricing antes de decidir.
+
+| Plan | Respaldos automáticos de la base |
+|---|---|
+| Free | **Ninguno descargable.** Hay que respaldar a mano. |
+| Pro | Diarios; se pueden restaurar los de los **últimos 7 días**. |
+| Team | Diarios, últimos **14 días**. |
+| Enterprise | Diarios, hasta **30 días**. |
+| PITR (complemento de pago, desde Pro) | Restaurar a **cualquier momento**, con precisión de segundos. Con respaldo diario se puede perder hasta un día de pedidos. |
+
+- **Recomendación:** producción en **Pro** (respaldo diario de 7 días).
+  Considera PITR cuando haya ventas diarias: perder un día de pedidos pagados
+  es caro.
+- **Las fotos NO van en el respaldo de la base:** la base solo guarda la
+  lista de URLs; los archivos del bucket `productos` se respaldan aparte
+  (8.2). Confírmalo en la documentación de Supabase (Database Backups).
+- Restaurar un respaldo **reemplaza toda la base** (se pierde lo posterior al
+  respaldo). Úsalo solo en una emergencia y con Javi enterado.
+
+### 8.2 Respaldo manual (hazlo cada semana y antes de cada migración)
+
+1. **Base (estructura y datos)**, desde tu Mac. Necesita la Supabase CLI
+   (se instala aparte: **avísame y lo vemos juntos**; no está instalada) y la
+   contraseña de la base de producción:
+   ```
+   supabase db dump --db-url "<cadena de conexión de producción>" -f esquema.sql
+   supabase db dump --db-url "<cadena de conexión de producción>" --data-only -f datos.sql
+   ```
+   La cadena de conexión está en Supabase → **Connect**. No la pegues en
+   ningún chat ni archivo del repositorio.
+2. **Fotos:** en Supabase → **Storage → productos**, descarga los archivos
+   (son pocos), o pídeme un script de solo lectura cuando haya muchos.
+3. **Dónde guardarlo:** **contiene datos personales de clientes** (nombres,
+   correos, teléfonos y direcciones):
+   - en un disco o una carpeta **cifrada** (por ejemplo, una imagen de disco
+     cifrada de macOS), y una copia fuera de la Mac;
+   - **nunca** en git, en correos ni en servicios sin cifrar;
+   - borra los respaldos viejos según el plazo de conservación del Aviso de
+     privacidad.
+4. **Prueba de restauración (una vez, antes de lanzar):** restaura el
+   respaldo en un proyecto TEMPORAL de Supabase (no en producción ni en
+   desarrollo), corre `pruebas/comparar-esquema.sql` y revisa que estén los
+   productos. Después borra el proyecto temporal.
+
+---
+
+## 9. Qué vigilar después del lanzamiento
+
+Sin servicios nuevos: Mercado Pago, Vercel, Resend, Supabase y el panel. Los
+registros NUNCA llevan datos personales (solo códigos e ids), así que se
+pueden revisar con tranquilidad.
+
+### 9.1 Cada día (5 minutos)
+
+1. **Panel `/admin`** (contadores):
+   - **En revisión:** cada uno tiene una explicación de qué hacer
+     (`pagado_sin_stock`, `monto_distinto`, `pago_duplicado`,
+     `pago_revertido`). Que no se queden ahí más de 1 a 2 días.
+   - **Por enviar:** pedidos `pagado` con el pago aprobado. Si alguno lleva
+     más de lo prometido en `tiempoDespacho`, envíalo o avisa al cliente.
+   - **Pendientes de pago:** deben desaparecer solos en 30 minutos (pg_cron).
+     Si se acumulan pedidos viejos, falla la tarea de liberar (ver 9.3).
+2. **Mercado Pago → Tus integraciones → Webhooks → historial de
+   notificaciones:** todas deben responder **200**.
+   - **401:** firma inválida (la clave secreta de Vercel no es la del panel
+     de Mercado Pago).
+   - **500:** el servidor no pudo procesar; se reintenta solo.
+   - Si hay muchas fallas: revisa Vercel (9.2).
+3. **Resend → Emails / Logs:** que no haya correos **bounced** ni
+   **failed**. Un correo rebotado suele ser un correo mal escrito por el
+   cliente: contáctalo por teléfono desde el detalle del pedido.
+
+### 9.2 Registros de Vercel (Project → Logs)
+
+Filtra por estos textos (la búsqueda es por texto):
+
+| Busca | Qué significa | Qué hacer |
+|---|---|---|
+| `firma_invalida` | Llegó un aviso con firma que no coincide. | Uno aislado puede ser basura de internet. Muchos seguidos: revisa `MERCADOPAGO_WEBHOOK_SECRET`. |
+| `webhook/sin_secreto` | Falta `MERCADOPAGO_WEBHOOK_SECRET`. | Agrégalo en Vercel y vuelve a desplegar. |
+| `webhook/procesar` | No se pudo procesar un aviso (Mercado Pago lo reintenta). | Si se repite con el mismo `orden=`, revisa ese pedido. |
+| `confirmar_pago=pagado_sin_stock` | Pago acreditado sin piezas (6.1). | Reembolso a mano en Mercado Pago y resolver la revisión. |
+| `confirmar_pago=monto_distinto` | Monto o moneda distintos. | Revisar el pedido en el panel. |
+| `mercadopago/crear_orden` | No se pudo crear la orden de pago. | Revisa el token; si el cliente no pudo pagar, el pedido se libera solo. |
+| `correo/` y `correo/resend` | Un correo no salió (se reintenta en la siguiente consulta del pedido). | Si se repite: revisa `RESEND_API_KEY`, el dominio verificado y Resend. |
+| `limite_ip/cerrado` | El límite por IP falló y **el checkout o el login se cerraron**. | Urgente: revisa `LIMITE_IP_SECRETO` y la función `rate_limit_check`. |
+| `limite_ip/abierto` | El límite por IP falló y se dejó pasar. | Revisa lo mismo; no bloquea ventas. |
+| `limite_ip ` con `reintentar_en` | Alguien superó el límite (normal de vez en cuando). | Muchos de la misma `clave=`: posible abuso. |
+| `pedidos/liberar_vencidos` | Falló la liberación desde la tienda. | Revisa también pg_cron (9.3). |
+| `codigo=` en general | Cualquier error de la base o de un servicio. | Anota hora y contexto y pásamelos. |
+
+Los registros de Vercel **duran poco** (según el plan, del orden de un día en
+Pro; confírmalo en su página de precios). Si ves algo raro, copia las líneas
+el mismo día.
+
+### 9.3 Supabase (cada semana)
+
+En **SQL Editor**, solo lectura:
+
+```sql
+-- Tareas programadas que fallaron en los últimos 7 días (liberar pedidos,
+-- limpiar límites y, con la 0011, depurar datos).
+select j.jobname, d.status, d.start_time, left(d.return_message, 120) as mensaje
+from cron.job_run_details d join cron.job j on j.jobid = d.jobid
+where d.status <> 'succeeded' and d.start_time > now() - interval '7 days'
+order by d.start_time desc;
+
+-- Pagados sin enviar desde hace más de 3 días (sin datos personales).
+select numero, pagado_en from public.pedidos
+where estado = 'pagado' and not requiere_revision and mp_estado = 'approved'
+  and pagado_en < now() - interval '3 days'
+order by pagado_en;
+
+-- Pagados cuyo correo de confirmación no salió (más de 1 hora).
+select numero, pagado_en from public.pedidos
+where estado in ('pagado', 'enviado') and correo_pago_enviado_en is null
+  and not requiere_revision and pagado_en < now() - interval '1 hour';
+
+-- Pedidos en revisión y su motivo.
+select numero, motivo_revision, actualizado_en from public.pedidos
+where requiere_revision order by actualizado_en;
+```
+
+Además, en **Advisors → Security y Performance**, que no aparezcan avisos
+nuevos, y en **Reports**, el uso de la base y del almacenamiento contra el
+límite del plan.
+
