@@ -15,8 +15,13 @@ Reglas de oro:
 - **Antes de empezar:** todas las migraciones que vayas a correr deben estar
   revisadas, aplicadas y probadas en DESARROLLO (con sus scripts de pruebas).
   Al 2026-12-18: **0001 a 0012 sí** (además se probaron desde cero en una base
-  local). La **0013** (permisos explícitos) está escrita y probada solo en la
-  base local: córrela en producción solo si Fernando la aprueba (ver 1.1).
+  local, igual que la 0013 y la 0014).
+  - La **0013** (permisos explícitos) se corre en producción **solo si
+    `pruebas/verificar-permisos.sql` da alguna FALLA** después de la 0012
+    (ver 1.1).
+  - La **0014** (envío gratis) está escrita y probada solo en la base local:
+    se corre solo cuando Fernando la apruebe. Se aplica primero en desarrollo
+    y después en producción.
 
 ---
 
@@ -24,7 +29,8 @@ Reglas de oro:
 
 - [ ] Cuenta de **Vercel** en plan **Pro** (el plan gratuito no es para uso
       comercial; además necesitas los registros y límites del plan Pro).
-- [ ] Un **dominio** propio (por ejemplo `pokemart.mx`) y acceso a su DNS.
+- [ ] El dominio **pokemart.com.mx** y acceso a su DNS (ver la sección 12:
+      al tenerlo, solo se cambia `MARCA.dominio` y las variables de Vercel).
 - [ ] Acceso a la cuenta **real** de Mercado Pago de Javi (con él presente o
       que él haga los pasos de credenciales).
 - [ ] Cuenta de **Resend** con acceso al DNS del dominio.
@@ -91,7 +97,9 @@ siguiente. Si alguna da error, **detente** y no sigas.
 | 0010 | `0010_limite_por_ip.sql` | `select jobname from cron.job where jobname = 'limpiar-limites-peticiones';` y `select to_regclass('public.limites_peticiones');` | una fila; no vacío |
 | 0011 | `0011_anonimizar_pedidos.sql` | `select plazo_conservacion_dias from public.ajustes_privacidad;` y `select jobname from cron.job where jobname = 'depurar-pedidos-antiguos';` | `null` (hasta que el abogado dé el plazo); una fila |
 | 0012 | `0012_permisos_y_politicas.sql` | `select policyname, roles from pg_policies where tablename = 'productos' and cmd = 'SELECT';` | `productos_lectura_anon {anon}` y `productos_lectura_autenticado {authenticated}` |
-| 0013 | `0013_permisos_explicitos.sql` (**solo si Fernando la aprueba**; necesaria si el proyecto se creó con la exposición automática encendida) | `pruebas/verificar-permisos.sql` | `RESUMEN: 0 FALLA` |
+| — | **Antes de la 0013:** corre `pruebas/verificar-permisos.sql` | — | si dice `RESUMEN: 0 FALLA`, **sáltate la 0013** |
+| 0013 | `0013_permisos_explicitos.sql` (**SOLO si el paso anterior dio alguna FALLA**; pasa cuando el proyecto se creó con la exposición automática encendida) | `pruebas/verificar-permisos.sql` otra vez | `RESUMEN: 0 FALLA` |
+| 0014 | `0014_envio_gratis.sql` (**solo cuando Fernando la apruebe** y ya esté aplicada y probada en desarrollo) | `select envio_gratis_desde_centavos from public.ajustes_tienda;` y `pruebas/verificar-permisos.sql` | `null` (sin envío gratis hasta que Javi dé el monto); `0 FALLA` |
 
 Al final:
 - `select tablename, rowsecurity from pg_tables where schemaname = 'public';`
@@ -144,14 +152,14 @@ archivos a mano: se suben desde el panel.
 
 | Variable | Production | Preview | Development (local) | Qué es |
 |---|---|---|---|---|
-| `NEXT_PUBLIC_SITE_URL` | `https://tudominio` | URL de la vista previa o vacío | `http://localhost:3000` (en `.env.local`) | URL pública del sitio |
+| `NEXT_PUBLIC_SITE_URL` | `https://pokemart.com.mx` (EXACTO: el build de producción falla si no coincide con `MARCA.dominio`) | URL de la vista previa o vacío | `http://localhost:3000` (en `.env.local`) | URL pública del sitio |
 | `NEXT_PUBLIC_SUPABASE_URL` | proyecto de **producción** | proyecto de **desarrollo** | desarrollo | URL de Supabase |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | publishable de **producción** | de desarrollo | de desarrollo | llave pública |
 | `SUPABASE_SERVICE_ROLE_KEY` | secret de **producción** | de desarrollo | de desarrollo | llave secreta (solo servidor) |
 | `MERCADOPAGO_ACCESS_TOKEN` | **cuenta real de Javi** | usuario vendedor de **prueba** | vendedor de prueba | access token |
 | `MERCADOPAGO_WEBHOOK_SECRET` | clave del webhook de la **cuenta real** | la de la app de prueba | la de prueba | firma de avisos |
 | `RESEND_API_KEY` | llave de Resend (con dominio verificado) | llave de prueba o vacío | la tuya de prueba | correo |
-| `CORREO_REMITENTE` | `<Nombre de la tienda> <pedidos@tudominio>` | igual o vacío | `<Nombre> <onboarding@resend.dev>` | remitente (el nombre visible igual al de `src/config/marca.ts`) |
+| `CORREO_REMITENTE` | `<Nombre de la tienda> <pedidos@pokemart.com.mx>` | igual o vacío | `<Nombre> <onboarding@resend.dev>` | remitente (el nombre visible igual al de `src/config/marca.ts`) |
 | `CORREO_REDIRIGIR_A` | **VACÍO** (se ignora en producción) | tu correo | tu correo | solo pruebas |
 | `LIMITE_IP_SECRETO` | valor aleatorio largo **nuevo** | otro valor | otro valor | HMAC de la IP |
 
@@ -170,8 +178,8 @@ archivos a mano: se suben desde el panel.
    (https).
 4. Cambia `NEXT_PUBLIC_SITE_URL` (Production) al dominio con `https://` y
    **vuelve a desplegar**.
-5. Verifica: `https://tudominio/robots.txt` y `https://tudominio/sitemap.xml`
-   responden; en las cabeceras debe salir `Strict-Transport-Security`.
+5. Verifica con la prueba de humo (sección 13):
+   `sh pruebas/humo-produccion.sh https://pokemart.com.mx` → `0 FALLA(S)`.
 
 ---
 
@@ -182,7 +190,7 @@ archivos a mano: se suben desde el panel.
 2. **Credenciales de producción** → copia el **Access Token** a Vercel
    (Production) como `MERCADOPAGO_ACCESS_TOKEN`. Nunca a `.env.local`.
 3. **Webhooks → Configurar notificaciones** (modo productivo):
-   - URL: `https://tudominio/api/mercadopago/webhook`
+   - URL: `https://pokemart.com.mx/api/mercadopago/webhook`
    - Evento: **solo "Order (Mercado Pago)"**.
    - Guardar → **revelar la clave secreta** → a Vercel (Production) como
      `MERCADOPAGO_WEBHOOK_SECRET`.
@@ -195,15 +203,16 @@ archivos a mano: se suben desde el panel.
 
 1. Con `onboarding@resend.dev` **solo** se puede mandar al correo dueño de
    la cuenta de Resend: para clientes reales hace falta **dominio verificado**.
-2. Resend → **Domains → Add domain** → `tudominio` (o un subdominio como
-   `correo.tudominio`). Crea en tu DNS los registros que indique (SPF, DKIM y
-   el de retorno) y espera a que diga **Verified**.
+2. Resend → **Domains → Add domain** → `pokemart.com.mx`. Crea en tu DNS los
+   registros que indique (DKIM, y el MX y el SPF de envío, que Resend pone en
+   el subdominio `send`) y espera a que diga **Verified**. Si también usas
+   Google Workspace, lee antes la sección 11 (cómo no duplicar el SPF).
 3. En la configuración del dominio, **desactiva el seguimiento de clics y de
    aperturas** (en las pruebas vimos que Resend reescribía los enlaces con el
    id del pedido y agregaba un píxel).
 4. **API Keys → Create** → con permiso solo de envío → a Vercel (Production)
    como `RESEND_API_KEY`.
-5. `CORREO_REMITENTE` = `<Nombre de la tienda> <pedidos@tudominio>` (del
+5. `CORREO_REMITENTE` = `<Nombre de la tienda> <pedidos@pokemart.com.mx>` (del
    dominio verificado; el nombre como en `src/config/marca.ts`).
    `CORREO_REDIRIGIR_A` vacío.
 
@@ -492,4 +501,166 @@ Si el cliente tiene **varios pedidos**, repite los pasos con cada uno.
 Recuerda que **Mercado Pago y Resend** guardan sus propias copias del correo:
 la solicitud a ellos se hace aparte. Si las solicitudes se vuelven
 frecuentes (lo dirá el abogado), se agrega el botón al panel.
+
+---
+
+## 11. Correo del dominio con Google Workspace (contacto@ y pedidos@)
+
+Para que `contacto@pokemart.com.mx` (el reply_to de los correos y el contacto
+de la tienda) reciba correo de verdad. Los valores exactos los da cada panel:
+**cópialos de ahí**, no de esta guía.
+
+1. **Google Workspace:** crea la cuenta con el dominio `pokemart.com.mx`.
+   Usuario principal: `contacto@pokemart.com.mx`.
+2. **MX** (recibir correo), en el DNS del dominio raíz: el registro que pida
+   Google. Hoy suele ser uno solo, `smtp.google.com` con prioridad 1. **Borra
+   cualquier MX anterior del dominio raíz** (por ejemplo, el del proveedor
+   del dominio).
+3. **SPF: UN solo registro TXT `v=spf1 …` por nombre.** Dos registros SPF en
+   el mismo nombre hacen que fallen los dos.
+   - **Dominio raíz** (`pokemart.com.mx`):
+     `v=spf1 include:_spf.google.com ~all`
+   - **Resend no necesita** estar en ese registro: su SPF va en el
+     **subdominio de envío** (`send.pokemart.com.mx`, el que te muestra
+     Resend), que es otro nombre. Así no se duplica.
+   - **Solo si** algún día un servicio exige estar en el SPF del dominio
+     raíz, **se agrega a ese mismo registro**, nunca en uno nuevo. Por
+     ejemplo: `v=spf1 include:_spf.google.com include:<lo-que-pida> ~all`.
+4. **DKIM de Google:** en la Consola de administración → **Aplicaciones →
+   Google Workspace → Gmail → Autenticar correo** → generar la clave → crear
+   el TXT `google._domainkey` → volver y pulsar **Iniciar autenticación**.
+   El DKIM de Resend es otro registro (`resend._domainkey`): conviven sin
+   problema.
+5. **DMARC:** un TXT en `_dmarc.pokemart.com.mx`. Empieza solo vigilando:
+   `v=DMARC1; p=none; rua=mailto:contacto@pokemart.com.mx`.
+   Después de 2 a 4 semanas sin problemas en los reportes, súbelo a
+   `p=quarantine`.
+6. **Alias `pedidos@`:** Consola de administración → Usuarios →
+   `contacto@` → **Agregar direcciones alternativas** → `pedidos`.
+   - Así las respuestas o rebotes que lleguen a `pedidos@pokemart.com.mx` (el
+     remitente de Resend: `CORREO_REMITENTE`) también caen en el buzón de
+     `contacto@`.
+   - Los correos de pedido ya mandan `reply_to: contacto@pokemart.com.mx`
+     (`src/lib/correo/resend.ts`).
+7. **Comprueba:**
+   - manda un correo de prueba a `contacto@` y a `pedidos@` desde otra
+     cuenta;
+   - en el correo de un pedido de prueba, Gmail → **Mostrar original**: SPF,
+     DKIM y DMARC deben decir **PASS**.
+
+---
+
+## 12. Dominio: qué cambiar el día que esté listo
+
+En el código, el dominio vive en **un solo valor**: `MARCA.dominio` en
+`src/config/marca.ts`. Hoy está en `null`.
+
+**Las URLs no salen de ahí.** Salen de `NEXT_PUBLIC_SITE_URL`, una por
+ambiente, y la usan:
+- las URLs de regreso de Mercado Pago;
+- `metadataBase` y Open Graph;
+- robots.txt y sitemap.xml;
+- los enlaces de los correos;
+- el 404 de productos en el proxy.
+
+`MARCA.dominio` solo sirve para que el build de producción compruebe que
+`NEXT_PUBLIC_SITE_URL` sea exactamente `https://<dominio>`. Si no coinciden,
+el build falla y lo dice.
+
+**Lista completa de lugares:**
+
+| Dónde | Qué poner | Quién |
+|---|---|---|
+| `src/config/marca.ts` → `dominio` | `"pokemart.com.mx"` (sin https ni barra) | commit |
+| Vercel → Production → `NEXT_PUBLIC_SITE_URL` | `https://pokemart.com.mx` | Fernando |
+| Vercel → Production → `CORREO_REMITENTE` | `PokeMart <pedidos@pokemart.com.mx>` | Fernando |
+| Vercel → Settings → Domains | `pokemart.com.mx` y `www` (que redirija al principal) | Fernando |
+| Mercado Pago → Webhooks (modo productivo) | `https://pokemart.com.mx/api/mercadopago/webhook` | con Javi |
+| Supabase (producción) → Authentication → URL Configuration | Site URL `https://pokemart.com.mx` y Redirect URL `https://pokemart.com.mx/**` | Fernando |
+| Resend → Domains | `pokemart.com.mx` verificado (sección 4) | Fernando |
+| Google Workspace | sección 11 | Fernando |
+| `src/config/negocio.ts` → `correoContacto` | ya es `contacto@pokemart.com.mx` | listo |
+
+Después: vuelve a desplegar y corre la prueba de humo (sección 13).
+
+---
+
+## 13. Prueba de humo (solo lectura) después de cada despliegue
+
+```
+sh pruebas/humo-produccion.sh https://pokemart.com.mx
+```
+
+**Qué revisa:**
+- `/` y `/catalogo` responden 200;
+- robots.txt y sitemap.xml existen, sin rutas privadas;
+- cabeceras de seguridad: HSTS en https, CSP, nosniff, protección contra
+  iframes y sin X-Powered-By;
+- `/admin` sin sesión no responde 200 (redirige a `/login` o da 404);
+- el webhook sin firma responde 401 o 400, nunca 200 ni 500;
+- subir fotos sin sesión responde 401, 403 o 404;
+- `/checkout/resultado` con un pedido inventado no muestra datos.
+
+**Lo que no hace:** no compra, no escribe nada y no imprime cuerpos de
+respuesta: solo la ruta, el código y OK o FALLA. Termina con
+`Resultado: N FALLA(S)` y sale con código 1 si hay alguna.
+
+- **Si el webhook da 500:** falta `MERCADOPAGO_WEBHOOK_SECRET` en Vercel.
+- **Si falla HSTS:** revisa que la URL sea https y que el despliegue sea de
+  producción.
+
+---
+
+## 14. Cómo hacer el merge a main (paso a paso, para principiantes)
+
+Al 2026-12-18, `paso7-admin` ya contiene todo `main` y `paso6-experiencia`,
+y `main` no tiene commits propios: el merge es directo, sin conflictos. Aun
+así, sigue los pasos.
+
+**Recomendado: con un Pull Request en GitHub** (queda registro y puedes
+revisar los cambios antes):
+
+1. **Antes:** en tu Mac, en la carpeta del proyecto, revisa que todo pase:
+   ```
+   git checkout paso7-admin
+   git pull
+   sh pruebas/todas.sh && npm run lint && npm run typecheck && npm run build
+   ```
+2. Comprueba que `paso6-experiencia` quedó incluida (debe decir "incluida"):
+   ```
+   git fetch origin
+   git merge-base --is-ancestor origin/paso6-experiencia origin/paso7-admin && echo incluida || echo "NO incluida"
+   ```
+3. En GitHub, en el repositorio → **Pull requests → New pull request** →
+   *base*: `main`, *compare*: `paso7-admin` → **Create pull request**. Revisa
+   la pestaña **Files changed**.
+4. **Merge pull request** → elige **Create a merge commit**, para conservar
+   la historia de los pasos y los tags → **Confirm merge**.
+5. En tu Mac:
+   ```
+   git checkout main
+   git pull
+   git log --oneline -3
+   ```
+   Debe aparecer el merge o el último commit de `paso7-admin`.
+6. Vercel despliega `main` a producción **solo si ya conectaste el proyecto**.
+   Antes del primer despliegue real, completa las secciones 1 a 5.
+
+**Si GitHub dice que hay conflictos** (alguien cambió `main` mientras
+tanto):
+- **no** uses "Resolve conflicts" en la página si no estás seguro;
+- en tu Mac:
+  ```
+  git checkout paso7-admin
+  git pull
+  git merge origin/main
+  ```
+  Git marca los archivos en conflicto con `<<<<<<<` y `>>>>>>>`;
+- **para con eso y pídeme ayuda:** dime qué archivos salieron. No borres
+  nada a ciegas;
+- después de resolver: `git add` los archivos, `git commit`, vuelve a correr
+  las pruebas del paso 1, haz `git push` y el Pull Request se actualiza solo.
+
+**Nunca uses** `git push --force` ni "Squash and merge" en este repositorio:
+se perderían los tags y la historia de los pasos.
 

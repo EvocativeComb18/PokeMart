@@ -57,9 +57,10 @@ export default function PrivacidadPage() {
       </p>
       <p>
         <strong>Límite de intentos:</strong> para evitar abusos (por ejemplo, pedidos falsos que
-        apartan productos), guardamos por poco tiempo un identificador cifrado de tu dirección IP
-        junto con el número de intentos. No guardamos la IP en claro: con el identificador no se
-        puede saber cuál era sin una clave que solo tiene el servidor. Se borra a las 24 horas.
+        apartan productos), guardamos por poco tiempo un identificador de tu dirección IP junto con
+        el número de intentos. El identificador es una huella (HMAC) hecha con una clave secreta que
+        solo tiene el servidor: no guardamos la IP en claro y con la huella no se puede saber cuál
+        era. Se borra automáticamente entre 24 y 25 horas después.
       </p>
       <p>
         <strong>No guardamos datos de tarjetas ni de cuentas bancarias:</strong> el pago se hace

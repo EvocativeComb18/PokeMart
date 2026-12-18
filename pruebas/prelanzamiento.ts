@@ -52,6 +52,9 @@ export function revisarPrelanzamiento(produccion = false): string[] {
     const texto = fs.readFileSync(archivo, "utf8");
     const relativo = path.relative(raiz, archivo);
     for (const m of texto.matchAll(/<Pendiente>([\s\S]*?)<\/Pendiente>/g)) {
+      // {expresión}: es el componente que muestra los datos de negocio.ts
+      // (ya contados arriba), no un texto pendiente escrito a mano.
+      if (/^\s*\{[\s\S]*\}\s*$/.test(m[1])) continue;
       const linea = texto.slice(0, m.index).split("\n").length;
       faltan.push(`${relativo}:${linea} → ${m[1].replace(/\s+/g, " ").trim()}`);
     }

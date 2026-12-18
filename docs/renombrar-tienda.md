@@ -29,7 +29,12 @@ escribir el nombre a mano en otro archivo de `src/`.
    - `descripcion`: la descripción para buscadores (si menciona el nombre o
      cambia el enfoque);
    - `dominio`: el dominio nuevo **sin** `https://` (por ejemplo
-     `"cartaviva.mx"`), o déjalo en `null` si todavía no hay.
+     `"cartaviva.mx"`), o déjalo en `null` si todavía no hay. Ojo: el dominio
+     NO decide las URLs (salen de `NEXT_PUBLIC_SITE_URL`); solo sirve para
+     que el build de producción compruebe que `NEXT_PUBLIC_SITE_URL` sea
+     `https://<dominio>`. Si cambias uno, cambia el otro (PRODUCCION.md,
+     sección 12). Si cambia el dominio, cambia también
+     `correoContacto` en `src/config/negocio.ts`.
 2. **Emblema:** `src/components/emblema.tsx` dibuja una letra (hoy una "P").
    Si el nombre nuevo empieza con otra letra, cambia el dibujo (el `path` del
    SVG) o pídemelo. El emblema debe seguir siendo **original**: nada que imite
