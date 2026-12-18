@@ -8,6 +8,7 @@ import { BotonCompletarPago } from "@/components/checkout/pedido-pendiente";
 import { reemplazar, useCarrito } from "@/lib/carrito/almacen";
 import type { Cotizacion } from "@/lib/carrito/cotizar";
 import { formatoMXN } from "@/lib/dinero";
+import { LineaEnvio } from "@/components/carrito/linea-envio";
 import { ESTADOS_REPUBLICA, LARGOS, VIGENCIA_PEDIDO_MINUTOS } from "@/lib/pedidos/reglas";
 import type { Campo } from "@/lib/pedidos/validar-checkout";
 
@@ -261,10 +262,11 @@ export function FormularioCheckout({ conCorreo }: { conCorreo: boolean }) {
                 <dt className="text-[#c7c7cc]">Subtotal</dt>
                 <dd className="tabular-nums">{formatoMXN(resumen.subtotalCentavos)}</dd>
               </div>
-              <div className="flex justify-between">
-                <dt className="text-[#c7c7cc]">Envío (tarifa fija)</dt>
-                <dd className="tabular-nums">{formatoMXN(resumen.envioCentavos)}</dd>
-              </div>
+              <LineaEnvio
+                envioCentavos={resumen.envioCentavos}
+                envioGratis={resumen.envioGratis}
+                faltanParaEnvioGratisCentavos={resumen.faltanParaEnvioGratisCentavos}
+              />
               <div className="flex justify-between border-t border-white/8 pt-3 text-[19px] font-semibold">
                 <dt>Total</dt>
                 <dd className="tabular-nums">{formatoMXN(resumen.totalCentavos)}</dd>

@@ -8,7 +8,7 @@ import { listarProductosParaSitemap } from "@/lib/catalogo/sitemap";
 // Nunca admin, login, checkout, carrito ni api.
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   await connection();
-  // NEXT_PUBLIC_SITE_URL o, si falta, el dominio de src/config/marca.ts.
+  // Solo NEXT_PUBLIC_SITE_URL (vacío si falta).
   const sitio = urlPublicaSitio();
   if (!sitio) return [];
   const fijas: MetadataRoute.Sitemap = [

@@ -1,6 +1,7 @@
 // Prueba local (datos falsos, sin red ni base). Uso: node pruebas/correr.cjs pruebas/pagos/prueba-correo-pago.ts
 import { enviarCorreoPago, armarCorreoPago, type DependenciasCorreo } from "@/lib/correo/confirmacion-pago";
 import { destinatarioReal, enviarCorreo } from "@/lib/correo/resend";
+import { NEGOCIO, pendiente } from "@/config/negocio";
 import { cancelarOrden } from "@/lib/mercadopago/api";
 import { procesarOrden, type DependenciasOrden } from "@/lib/mercadopago/procesar-orden";
 
@@ -68,6 +69,18 @@ async function main() {
   const r1 = await enviarCorreo({ para: "c@example.com", asunto: "a", html: "h", texto: "t", llaveIdempotencia: "pedido-pago-1", pedidoId: PID });
   const h = visto?.headers as Record<string, string>;
   ok(r1 === "enviado" && url === "https://api.resend.com/emails" && h["Idempotency-Key"] === "pedido-pago-1" && h.Authorization === "Bearer re_FALSA", "Resend: URL, llave de idempotencia y autorización");
+  const cuerpo1 = JSON.parse(String(visto?.body)) as { reply_to?: string[]; to?: string[] };
+  ok(JSON.stringify(cuerpo1.reply_to) === JSON.stringify([String(NEGOCIO.correoContacto)]) && cuerpo1.to?.[0] === "c@example.com",
+    "reply_to = correo de contacto de negocio.ts (las respuestas llegan a un buzón real)");
+  const contactoAntes = NEGOCIO.correoContacto;
+  NEGOCIO.correoContacto = pendiente("correo de contacto");
+  await enviarCorreo({ para: "c@example.com", asunto: "a", html: "h", texto: "t", llaveIdempotencia: "k0", pedidoId: PID });
+  const cuerpo2 = JSON.parse(String(visto?.body)) as Record<string, unknown>;
+  NEGOCIO.correoContacto = "correo raro\nBcc: x@y.z";
+  await enviarCorreo({ para: "c@example.com", asunto: "a", html: "h", texto: "t", llaveIdempotencia: "k1", pedidoId: PID });
+  const cuerpo3 = JSON.parse(String(visto?.body)) as Record<string, unknown>;
+  NEGOCIO.correoContacto = contactoAntes;
+  ok(!("reply_to" in cuerpo2) && !("reply_to" in cuerpo3), "correo de contacto pendiente o inválido: sin reply_to");
   globalThis.fetch = (async () => new Response("{\"message\":\"c@example.com inválido\"}", { status: 422 })) as never;
   const r2 = await enviarCorreo({ para: "c@example.com", asunto: "a", html: "h", texto: "t", llaveIdempotencia: "k", pedidoId: PID });
   ok(r2 === "error" && logs.length === 1 && logs[0].includes("http=422") && !logs.join().includes("c@example.com") && !logs.join().includes("re_FALSA"), "error 422: solo registra código e id (sin dirección ni llave)");

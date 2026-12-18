@@ -121,7 +121,11 @@ export default function TerminosPage() {
           Enviamos solo dentro de México (<DatoNegocio dato={NEGOCIO.cobertura} />), a la dirección
           que escribes en el pago.
         </li>
-        <li>El envío tiene una tarifa fija de {formatoMXN(ENVIO_FIJO_CENTAVOS)} por pedido.</li>
+        <li>
+          El envío tiene una tarifa fija de {formatoMXN(ENVIO_FIJO_CENTAVOS)} por pedido. Si la tienda
+          ofrece envío gratis a partir de cierto monto, se indica en el carrito y se aplica al crear
+          tu pedido, con base en el subtotal de ese momento.
+        </li>
         <li>
           Despachamos tu pedido en <DatoNegocio dato={NEGOCIO.tiempoDespacho} /> después de que se
           confirme el pago, por{" "}

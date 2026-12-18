@@ -28,7 +28,9 @@ export default function EnviosPage() {
       <h2>Costo del envío</h2>
       <p>
         El envío cuesta <strong>{formatoMXN(ENVIO_FIJO_CENTAVOS)}</strong> por pedido, sin importar
-        cuántas piezas lleve. Lo ves antes de pagar, en el carrito y en el pago.
+        cuántas piezas lleve. Si la tienda ofrece envío gratis a partir de cierto monto, el carrito
+        te dice cuánto te falta y el envío gratis se aplica solo al crear tu pedido. Lo ves antes de pagar,
+        en el carrito y en el pago.
       </p>
 
       <h2>A dónde enviamos</h2>

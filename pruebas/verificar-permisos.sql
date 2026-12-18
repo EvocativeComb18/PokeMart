@@ -26,7 +26,7 @@ tablas_permitidas(tabla, rol, privs) as (values
   ('pedido_items', 'authenticated', 'select'),
   ('pedido_items', 'service_role', 'select'),
   ('pedidos_eventos', 'authenticated', 'select')
-  -- admins, limites_peticiones y ajustes_privacidad: nadie de la API.
+  -- admins, limites_peticiones, ajustes_privacidad y ajustes_tienda: nadie de la API.
 ),
 funciones_permitidas(funcion, roles_ok) as (values
   -- Panel (revisan is_admin() por dentro).
@@ -58,7 +58,10 @@ funciones_permitidas(funcion, roles_ok) as (values
   ('pedido_devolver_stock(uuid)', ''),
   ('pedido_reapartar_stock(uuid)', ''),
   ('pedido_anonimizar_datos(uuid,uuid)', ''),
-  ('depurar_pedidos_antiguos()', '')
+  ('depurar_pedidos_antiguos()', ''),
+  -- 0014: el monto de envío gratis (un número que se muestra en la tienda).
+  -- Si la 0014 no está aplicada, esta línea simplemente no se usa.
+  ('envio_gratis_desde_centavos()', 'anon,authenticated,service_role')
 ),
 
 -- ── Lo que hay ───────────────────────────────────────────────────────────
@@ -160,6 +163,13 @@ revisiones(estado, categoria, objeto, detalle) as (
   select case when exists (select 1 from cron.job where jobname = j and active) then 'OK' else 'FALLA' end,
          'cron', j, 'tarea activa'
   from unnest(array['liberar-pedidos-vencidos', 'limpiar-limites-peticiones', 'depurar-pedidos-antiguos']) as j
+  -- 8. Toda función de la lista existe (una que falte es una migración sin
+  --    aplicar o con otra firma). La de la 0014 solo se exige si está la tabla.
+  union all
+  select 'FALLA', 'funcion', fp.funcion, 'está en la lista pero NO existe en la base'
+  from funciones_permitidas fp
+  where not exists (select 1 from funciones f where f.firma = fp.funcion)
+    and not (fp.funcion = 'envio_gratis_desde_centavos()' and to_regclass('public.ajustes_tienda') is null)
 ),
 ordenadas as (
   select estado, categoria, objeto, detalle,

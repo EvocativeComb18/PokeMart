@@ -6,7 +6,7 @@ import { Acciones, Mensaje } from "@/components/checkout/mensaje-resultado";
 import { BotonCancelarYReintentar, PagoEnProceso } from "@/components/checkout/pedido-pendiente";
 import { VaciarCarrito } from "@/components/checkout/vaciar-carrito";
 import { CONTENEDOR } from "@/components/contenedor";
-import { formatoMXN } from "@/lib/dinero";
+import { formatoMXN, textoEnvio } from "@/lib/dinero";
 import { esUuid } from "@/lib/carrito/reglas";
 import { ID_MP } from "@/lib/mercadopago/api";
 import { casoResultado } from "@/lib/mercadopago/caso-resultado";
@@ -312,7 +312,7 @@ function Detalle({ pedido }: { pedido: PedidoPublico }) {
       <dl className="mt-4 space-y-2 border-t border-white/8 pt-4">
         <div className="flex justify-between">
           <dt className="text-[#c7c7cc]">Envío</dt>
-          <dd className="tabular-nums">{formatoMXN(pedido.envioCentavos)}</dd>
+          <dd className="tabular-nums">{textoEnvio(pedido.envioCentavos)}</dd>
         </div>
         <div className="flex justify-between text-[17px] font-semibold">
           <dt>Total</dt>

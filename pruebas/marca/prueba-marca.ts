@@ -96,7 +96,7 @@ function main() {
   const dominioAntes = MARCA.dominio;
   delete process.env.NEXT_PUBLIC_SITE_URL;
   MARCA.dominio = "tienda-nueva.mx";
-  ok(urlPublicaSitio() === "https://tienda-nueva.mx", "sin NEXT_PUBLIC_SITE_URL: robots y sitemap usan el dominio de la marca");
+  ok(urlPublicaSitio() === null, "sin NEXT_PUBLIC_SITE_URL: no hay URL (el dominio de la marca NO se usa como respaldo)");
   process.env.NEXT_PUBLIC_SITE_URL = "https://vista-previa.example/";
   ok(urlPublicaSitio() === "https://vista-previa.example", "con NEXT_PUBLIC_SITE_URL: manda la variable del ambiente");
   MARCA.dominio = dominioAntes;

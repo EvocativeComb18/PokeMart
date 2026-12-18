@@ -23,10 +23,15 @@ export type Marca = {
   /** Descripción para buscadores y para compartir en redes. */
   descripcion: string;
   /**
-   * Dominio público SIN https:// ni barra final (por ejemplo "mitienda.mx").
-   * null = [PENDIENTE]: todavía no hay dominio. La URL real del sitio sale
-   * de NEXT_PUBLIC_SITE_URL (cada ambiente tiene la suya); el dominio se usa
-   * como respaldo en producción y en los textos.
+   * Dominio público de PRODUCCIÓN, SIN https:// ni barra final (por ejemplo
+   * "pokemart.com.mx"). null = [PENDIENTE].
+   * NO decide ninguna URL: las URLs (Mercado Pago, metadataBase, robots,
+   * sitemap, enlaces de los correos, 404 del proxy) salen SOLO de
+   * NEXT_PUBLIC_SITE_URL, porque cada ambiente tiene la suya. El dominio solo
+   * se usa en el build de PRODUCCIÓN (pruebas/prelanzamiento.ts) para
+   * comprobar que NEXT_PUBLIC_SITE_URL sea exactamente https://<dominio>; si
+   * no coincide, el build falla y lo dice. Lista de lugares: ver
+   * docs/renombrar-tienda.md y PRODUCCION.md.
    */
   dominio: string | null;
 };
@@ -55,13 +60,17 @@ export function tituloPagina(seccion: string): string {
 }
 
 /**
- * URL pública del sitio sin barra final, o null si no hay ninguna válida.
- * 1. NEXT_PUBLIC_SITE_URL (cada ambiente: local, vista previa, producción).
- * 2. Si falta: https://<dominio> de la marca.
+ * URL pública del sitio sin barra final, o null si NEXT_PUBLIC_SITE_URL falta
+ * o no es válida. SOLO de NEXT_PUBLIC_SITE_URL (sin respaldo en
+ * MARCA.dominio: así un ambiente mal configurado no se hace pasar por
+ * producción en silencio).
  */
 export function urlPublicaSitio(): string | null {
   const env = (process.env.NEXT_PUBLIC_SITE_URL ?? "").trim().replace(/\/+$/, "");
-  if (/^https?:\/\/[^\s/]+$/.test(env)) return env;
-  if (MARCA.dominio && /^[a-z0-9.-]+\.[a-z]{2,}$/.test(MARCA.dominio)) return `https://${MARCA.dominio}`;
-  return null;
+  return /^https?:\/\/[^\s/]+$/.test(env) ? env : null;
+}
+
+/** Formato válido de MARCA.dominio (sin protocolo ni barra). */
+export function dominioValido(dominio: string | null): dominio is string {
+  return !!dominio && /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,}$/.test(dominio);
 }

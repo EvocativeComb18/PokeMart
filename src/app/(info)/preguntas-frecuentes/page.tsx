@@ -57,7 +57,8 @@ export default function PreguntasPage() {
       </Pregunta>
 
       <Pregunta titulo="¿Cuánto cuesta el envío y a dónde envían?">
-        {formatoMXN(ENVIO_FIJO_CENTAVOS)} por pedido. Enviamos a{" "}
+        {formatoMXN(ENVIO_FIJO_CENTAVOS)} por pedido (si hay envío gratis a partir de cierto monto, el
+        carrito te dice cuánto te falta). Enviamos a{" "}
         <DatoNegocio dato={NEGOCIO.cobertura} />. Más detalles en{" "}
         <Link href="/envios-y-devoluciones">Envíos y devoluciones</Link>.
       </Pregunta>

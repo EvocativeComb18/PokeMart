@@ -13,6 +13,7 @@ import {
 } from "@/lib/carrito/almacen";
 import type { Cotizacion, LineaCotizada } from "@/lib/carrito/cotizar";
 import { formatoMXN } from "@/lib/dinero";
+import { LineaEnvio } from "./linea-envio";
 
 type CotizacionOk = Extract<Cotizacion, { ok: true }>;
 
@@ -312,10 +313,11 @@ function Resumen({
           <dt className="text-[#c7c7cc]">Subtotal</dt>
           <dd className="tabular-nums">{formatoMXN(cotizacion.subtotalCentavos)}</dd>
         </div>
-        <div className="flex justify-between">
-          <dt className="text-[#c7c7cc]">Envío (tarifa fija)</dt>
-          <dd className="tabular-nums">{formatoMXN(cotizacion.envioCentavos)}</dd>
-        </div>
+        <LineaEnvio
+          envioCentavos={cotizacion.envioCentavos}
+          envioGratis={cotizacion.envioGratis}
+          faltanParaEnvioGratisCentavos={cotizacion.faltanParaEnvioGratisCentavos}
+        />
         <div className="flex justify-between border-t border-white/8 pt-3 text-[19px] font-semibold">
           <dt>Total</dt>
           <dd className="tabular-nums">{formatoMXN(cotizacion.totalCentavos)}</dd>

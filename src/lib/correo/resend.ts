@@ -14,9 +14,16 @@ import "server-only";
 //                        fuera de Vercel); sí funciona en vistas previas.
 // Sin RESEND_API_KEY o sin CORREO_REMITENTE no se envía nada.
 //
+// Responder a: si NEGOCIO.correoContacto (src/config/negocio.ts) ya está lleno
+// y es una dirección válida, todos los correos llevan reply_to con ese
+// correo, para que las respuestas de los clientes lleguen a un buzón real
+// (el remitente puede ser una dirección que nadie lee). Si sigue pendiente,
+// no se manda reply_to.
+//
 // Registros: solo el código HTTP y el id del pedido. Nunca la dirección, el
 // contenido ni la respuesta de Resend.
 
+import { NEGOCIO, valor } from "@/config/negocio";
 import { registrarError } from "@/lib/registro";
 
 const API = "https://api.resend.com/emails";
@@ -48,6 +55,12 @@ export function destinatarioReal(email: string): { para: string; redirigido: boo
   return DIRECCION.test(email) ? { para: email, redirigido: false } : null;
 }
 
+/** Correo para "Responder a": el de contacto de la tienda, o null si falta. */
+export function correoRespuesta(): string | null {
+  const correo = valor(NEGOCIO.correoContacto)?.trim();
+  return correo && DIRECCION.test(correo) ? correo : null;
+}
+
 export type ResultadoEnvio = "enviado" | "error";
 
 export async function enviarCorreo(datos: {
@@ -63,6 +76,7 @@ export async function enviarCorreo(datos: {
   const llave = process.env.RESEND_API_KEY;
   const remitente = process.env.CORREO_REMITENTE;
   if (!llave || !remitente) return "error";
+  const responderA = correoRespuesta();
 
   let respuesta: Response;
   try {
@@ -76,6 +90,7 @@ export async function enviarCorreo(datos: {
       body: JSON.stringify({
         from: remitente,
         to: [datos.para],
+        ...(responderA ? { reply_to: [responderA] } : {}),
         subject: datos.asunto,
         html: datos.html,
         text: datos.texto,

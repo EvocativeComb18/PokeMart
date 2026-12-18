@@ -27,3 +27,9 @@ export function pesosACentavos(texto: string): number | null {
   // Se suma por partes para no depender de decimales flotantes (0.1 + 0.2...).
   return pesos * 100 + Number(decimales.padEnd(2, "0"));
 }
+
+// Envío ya guardado en un pedido: $0 se muestra como "Gratis" (envío gratis
+// de la 0014). Un pedido siempre tiene productos, así que 0 nunca es "vacío".
+export function textoEnvio(centavos: number): string {
+  return centavos === 0 ? "Gratis" : formatoMXN(centavos);
+}

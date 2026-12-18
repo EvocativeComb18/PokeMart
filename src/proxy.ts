@@ -82,6 +82,15 @@ export async function proxy(request: NextRequest) {
   }
   const isAdminRoute = pathname === "/admin" || pathname.startsWith("/admin/");
 
+  // La subida de fotos es una API (la llama fetch): sin sesión responde 401
+  // en JSON en vez de redirigir a /login. La ruta igual revisa origen y
+  // admin por su cuenta.
+  if (pathname === "/admin/fotos/subir" && !data?.claims) {
+    const r401 = NextResponse.json({ ok: false, error: "No autorizado." }, { status: 401, headers: { "Cache-Control": "no-store" } });
+    response.cookies.getAll().forEach((c) => r401.cookies.set(c));
+    return r401;
+  }
+
   if (isAdminRoute && !data?.claims) {
     const loginUrl = request.nextUrl.clone();
     loginUrl.pathname = "/login";

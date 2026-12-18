@@ -18,7 +18,7 @@ import "server-only";
 // Contenido: número de pedido, productos, envío, total y el enlace a
 // /checkout/resultado?pedido=<id>. SIN nombre, teléfono ni dirección.
 
-import { formatoMXN } from "@/lib/dinero";
+import { formatoMXN, textoEnvio } from "@/lib/dinero";
 import { urlDelSitio } from "@/lib/mercadopago/api";
 import { MARCA } from "@/config/marca";
 import { pieCorreo } from "./pie";
@@ -68,7 +68,7 @@ export function armarCorreoPago(pedido: PedidoPublico, sitio: string, prueba: bo
     `Recibimos el pago de tu pedido #${pedido.numero}.`,
     "",
     ...lineasTexto,
-    `Envío: ${formatoMXN(pedido.envioCentavos)}`,
+    `Envío: ${textoEnvio(pedido.envioCentavos)}`,
     `Total: ${formatoMXN(pedido.totalCentavos)}`,
     "",
     "Qué sigue: preparamos tu pedido para enviarlo a la dirección que nos diste.",
@@ -89,7 +89,7 @@ export function armarCorreoPago(pedido: PedidoPublico, sitio: string, prueba: bo
 <h1 style="font-size:22px">¡Gracias por tu compra!</h1>
 <p>Recibimos el pago de tu pedido <strong>#${pedido.numero}</strong>.</p>
 <table style="width:100%;border-collapse:collapse;font-size:15px">${filas}
-<tr><td style="padding:8px 0 4px;border-top:1px solid #ddd">Envío</td><td style="padding:8px 0 4px;border-top:1px solid #ddd;text-align:right">${escapar(formatoMXN(pedido.envioCentavos))}</td></tr>
+<tr><td style="padding:8px 0 4px;border-top:1px solid #ddd">Envío</td><td style="padding:8px 0 4px;border-top:1px solid #ddd;text-align:right">${escapar(textoEnvio(pedido.envioCentavos))}</td></tr>
 <tr><td style="padding:4px 0"><strong>Total</strong></td><td style="padding:4px 0;text-align:right"><strong>${escapar(formatoMXN(pedido.totalCentavos))}</strong></td></tr>
 </table>
 <p>Qué sigue: preparamos tu pedido para enviarlo a la dirección que nos diste.</p>

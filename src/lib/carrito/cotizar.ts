@@ -11,7 +11,8 @@ import "server-only";
 //   mensaje genérico.
 
 import { obtenerProductosPorIds } from "@/lib/catalogo";
-import { costoEnvioCentavos } from "@/lib/envio";
+import { calcularEnvio } from "@/lib/envio";
+import { leerEnvioGratisDesde, type LectorEnvioGratis } from "@/lib/envio-gratis";
 import { registrarError } from "@/lib/registro";
 import type { Producto, Tipo } from "@/types/producto";
 import { MAX_CANTIDAD_POR_PRODUCTO, type LineaCarrito } from "./reglas";
@@ -42,6 +43,10 @@ export type Cotizacion =
       subtotalCentavos: number;
       envioCentavos: number;
       totalCentavos: number;
+      // Envío gratis (0014): monto configurado (null = no hay) y cuánto falta.
+      envioGratis: boolean;
+      envioGratisDesdeCentavos: number | null;
+      faltanParaEnvioGratisCentavos: number | null;
     }
   | { ok: false; error: string };
 
@@ -56,6 +61,9 @@ function cotizacionVacia(avisos: string[]): Cotizacion {
     subtotalCentavos: 0,
     envioCentavos: 0,
     totalCentavos: 0,
+    envioGratis: false,
+    envioGratisDesdeCentavos: null,
+    faltanParaEnvioGratisCentavos: null,
   };
 }
 
@@ -63,7 +71,10 @@ function piezas(n: number) {
   return n === 1 ? "1 pieza" : `${n} piezas`;
 }
 
-export async function cotizar(entrada: unknown): Promise<Cotizacion> {
+export async function cotizar(
+  entrada: unknown,
+  leerMonto: LectorEnvioGratis = leerEnvioGratisDesde,
+): Promise<Cotizacion> {
   const validado = validarCarrito(entrada);
   if (!validado) {
     return cotizacionVacia(["Tu carrito tenía datos que no reconocimos y lo vaciamos."]);
@@ -126,7 +137,10 @@ export async function cotizar(entrada: unknown): Promise<Cotizacion> {
   }
 
   const subtotalCentavos = lineas.reduce((suma, l) => suma + l.subtotalCentavos, 0);
-  const envioCentavos = costoEnvioCentavos(lineas.length > 0);
+  // Misma regla y mismo monto que crear_pedido (envio.ts y envio-gratis.ts).
+  const gratisDesde = lineas.length > 0 ? await leerMonto().catch(() => null) : null;
+  const envio = calcularEnvio(subtotalCentavos, lineas.length > 0, gratisDesde);
+  const envioCentavos = envio.envioCentavos;
   const totalCentavos = subtotalCentavos + envioCentavos;
 
   // Defensa: los montos siempre deben ser enteros seguros.
@@ -143,5 +157,8 @@ export async function cotizar(entrada: unknown): Promise<Cotizacion> {
     subtotalCentavos,
     envioCentavos,
     totalCentavos,
+    envioGratis: envio.gratis,
+    envioGratisDesdeCentavos: gratisDesde,
+    faltanParaEnvioGratisCentavos: envio.faltanCentavos,
   };
 }

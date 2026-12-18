@@ -16,10 +16,12 @@
 //    mano (decisiones legales a revisar con una persona abogada).
 // 4. /terminos y /privacidad: si siguen como borrador (noindex).
 // 5. La política de devoluciones: si sigue como BORRADOR.
+// 6. Solo en producción (VERCEL_ENV=production o --estricto):
+//    NEXT_PUBLIC_SITE_URL debe ser exactamente https://<MARCA.dominio>.
 
 import fs from "node:fs";
 import path from "node:path";
-import { MARCA } from "@/config/marca";
+import { dominioValido, MARCA, urlPublicaSitio } from "@/config/marca";
 import { datosPendientes, esPendiente, NEGOCIO } from "@/config/negocio";
 
 const raiz = path.resolve(__dirname, "..");
@@ -31,13 +33,17 @@ function archivos(dir: string): string[] {
   });
 }
 
-export function revisarPrelanzamiento(): string[] {
+export function revisarPrelanzamiento(produccion = false): string[] {
   const faltan: string[] = [];
 
   for (const [campo, descripcion] of datosPendientes()) {
     faltan.push(`src/config/negocio.ts → ${campo}: ${descripcion}`);
   }
   if (!MARCA.dominio) faltan.push("src/config/marca.ts → dominio: dominio definitivo de la tienda");
+  else if (!dominioValido(MARCA.dominio)) faltan.push("src/config/marca.ts → dominio: formato inválido (sin https:// ni barra, por ejemplo pokemart.com.mx)");
+  else if (produccion && urlPublicaSitio() !== `https://${MARCA.dominio}`) {
+    faltan.push(`Vercel (Production) → NEXT_PUBLIC_SITE_URL debe ser https://${MARCA.dominio} y es "${urlPublicaSitio() ?? "(vacía o inválida)"}"`);
+  }
   if (esPendiente(NEGOCIO.casosDevolucion)) {
     faltan.push("src/components/politica-devoluciones.tsx → la política de devoluciones se muestra como BORRADOR pendiente de revisión legal");
   }
@@ -59,7 +65,7 @@ export function revisarPrelanzamiento(): string[] {
 function main() {
   const estricto = process.argv.includes("--estricto");
   const produccion = process.env.VERCEL_ENV === "production";
-  const faltan = revisarPrelanzamiento();
+  const faltan = revisarPrelanzamiento(produccion || estricto);
 
   if (faltan.length === 0) {
     console.log("[prelanzamiento] OK: no queda ningún dato [PENDIENTE].");
