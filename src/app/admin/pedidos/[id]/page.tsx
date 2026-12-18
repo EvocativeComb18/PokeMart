@@ -14,7 +14,7 @@ import { requireAdmin } from "@/lib/auth";
 import { obtenerPedidoAdmin } from "@/lib/admin/pedidos";
 import { ayudaRevision, ETIQUETA_ESTADO, ETIQUETA_EVENTO, fecha } from "@/lib/admin/textos-pedido";
 import { esUuid } from "@/lib/carrito/reglas";
-import { formatoMXN } from "@/lib/dinero";
+import { formatoMXN, textoEnvio } from "@/lib/dinero";
 
 // Detalle del pedido: el ÚNICO lugar con dirección y teléfono del cliente.
 // Solo admin (layout + requireAdmin aquí + RLS). noindex por el layout de
@@ -79,7 +79,7 @@ export default async function PedidoAdminPage({ params, searchParams }: PageProp
             ))}
           </ul>
           <dl className="mt-4 space-y-1 border-t border-line pt-3">
-            <Fila t="Envío" v={formatoMXN(pedido.envio_centavos)} />
+            <Fila t="Envío" v={textoEnvio(pedido.envio_centavos)} />
             <Fila t="Total" v={formatoMXN(pedido.total_centavos)} />
           </dl>
         </Bloque>

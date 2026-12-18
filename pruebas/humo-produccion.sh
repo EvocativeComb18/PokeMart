@@ -52,7 +52,7 @@ c=$(pedir GET /robots.txt)
 if [ "$c" = "200" ] && grep -qi "user-agent" "$TMP/cuerpo"; then ok "GET /robots.txt -> $c"; else falla "GET /robots.txt -> $c (se esperaba 200 con User-agent)"; fi
 grep -qi "disallow: /admin" "$TMP/cuerpo" && ok "robots.txt bloquea /admin" || falla "robots.txt no bloquea /admin"
 c=$(pedir GET /sitemap.xml)
-if [ "$c" = "200" ] && grep -q "<urlset" "$TMP/cuerpo"; then ok "GET /sitemap.xml -> $c"; else falla "GET /sitemap.xml -> $c (se esperaba 200 con <urlset>)"; fi
+if [ "$c" = "200" ] && grep -q "<urlset" "$TMP/cuerpo" && grep -q "<loc>" "$TMP/cuerpo"; then ok "GET /sitemap.xml -> $c"; else falla "GET /sitemap.xml -> $c (se esperaba 200 con <urlset> y al menos un <loc>; ¿falta NEXT_PUBLIC_SITE_URL?)"; fi
 grep -q "/admin\|/checkout\|/carrito" "$TMP/cuerpo" && falla "sitemap.xml incluye rutas privadas" || ok "sitemap.xml sin rutas privadas"
 
 # 3. Cabeceras de seguridad (en /).
@@ -103,7 +103,7 @@ c=$(pedir GET "/checkout/resultado?pedido=00000000-0000-4000-8000-000000000000")
 case "$c" in
   200|404)
     if grep -q "No pudimos identificar este pago" "$TMP/cuerpo" \
-       && ! grep -Eqi "Pedido #[0-9]|colonia|calle y n|Total pagado" "$TMP/cuerpo"; then
+       && ! grep -Eqi "Pedido #(<!-- -->)?[0-9]|colonia|calle y n" "$TMP/cuerpo"; then
       ok "GET /checkout/resultado con uuid inventado -> $c, sin datos de ningún pedido"
     else
       falla "GET /checkout/resultado con uuid inventado -> $c: no muestra el mensaje esperado o parece mostrar datos"

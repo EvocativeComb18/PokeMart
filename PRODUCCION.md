@@ -661,6 +661,8 @@ tanto):
 - después de resolver: `git add` los archivos, `git commit`, vuelve a correr
   las pruebas del paso 1, haz `git push` y el Pull Request se actualiza solo.
 
-**Nunca uses** `git push --force` ni "Squash and merge" en este repositorio:
-se perderían los tags y la historia de los pasos.
+**Nunca uses** `git push --force` (puede borrar commits del servidor) ni
+"Squash and merge" (junta los 50+ commits de los pasos en uno solo dentro de
+`main` y se pierde el detalle de la historia; los tags no se borran, pero
+apuntarían a commits que no quedan en la historia de `main`).
 

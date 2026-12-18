@@ -39,10 +39,11 @@ begin
   -- 1. Tabla de una fila, NULL por omisión, RLS activado y sin permisos de la API.
   r := r || case when (select count(*) from public.ajustes_tienda) = 1
                   and (select relrowsecurity from pg_class where oid = 'public.ajustes_tienda'::regclass)
-                  and not has_table_privilege('anon', 'public.ajustes_tienda', 'select')
-                  and not has_table_privilege('authenticated', 'public.ajustes_tienda', 'update')
-                  and not has_table_privilege('service_role', 'public.ajustes_tienda', 'select')
-             then 'OK   ' else 'FALLA' end || ' 1. ajustes_tienda: una fila, RLS, sin permisos de la API' || E'\n';
+                  and not exists (select 1
+                                  from unnest(array['anon', 'authenticated', 'service_role']) as rol,
+                                       unnest(array['select', 'insert', 'update', 'delete', 'truncate', 'references', 'trigger']) as priv
+                                  where has_table_privilege(rol, 'public.ajustes_tienda', priv))
+             then 'OK   ' else 'FALLA' end || ' 1. ajustes_tienda: una fila, RLS, ningún permiso para anon/authenticated/service_role' || E'\n';
 
   -- 2. Solo una fila (el id es siempre true) y montos fuera de rango rechazados.
   v_n := 0;
@@ -127,20 +128,25 @@ begin
                   and (select count(*) from pg_proc where proname = 'crear_pedido') = 1
              then 'OK   ' else 'FALLA' end || ' 9. crear_pedido: misma firma y permisos; productos en orden por id' || E'\n';
 
-  -- 10. Sin stock sigue fallando completo, también con envío gratis.
+  -- 10. Sin stock sigue fallando completo, también con envío gratis: con
+  --     piezas, el pedido sí se crea (gratis); sin piezas, sin_stock y el
+  --     pedido NO queda creado ni el stock cambia.
   update public.ajustes_tienda set envio_gratis_desde_centavos = 1 where id;
+  v_p := public.crear_pedido(jsonb_build_array(jsonb_build_object('id', v_pika, 'cantidad', 1)),
+    v_c || jsonb_build_object('email', 'p14.f@example.com', 'telefono', '5500000146'), 15000, 30);
+  v_ok := (select envio_centavos = 0 from public.pedidos where id = v_p);
+  update public.productos set cantidad = 0 where id = v_pika;
+  v_n := 0;
   begin
-    perform public.crear_pedido(jsonb_build_array(jsonb_build_object('id', v_pika, 'cantidad', 10)),
-      v_c || jsonb_build_object('email', 'p14.f@example.com', 'telefono', '5500000146'), 15000, 30);
-    update public.productos set cantidad = 0 where id = v_pika;
     perform public.crear_pedido(jsonb_build_array(jsonb_build_object('id', v_pika, 'cantidad', 1)),
       v_c || jsonb_build_object('email', 'p14.g@example.com', 'telefono', '5500000147'), 15000, 30);
-    r := r || 'FALLA 10. sin stock debió fallar' || E'\n';
   exception when raise_exception then
-    r := r || case when sqlerrm = 'sin_stock'
-                    and not exists (select 1 from public.pedidos where email = 'p14.g@example.com')
-               then 'OK   ' else 'FALLA' end || ' 10. sin stock: error sin_stock y nada se crea' || E'\n';
+    if sqlerrm = 'sin_stock' then v_n := 1; end if;
   end;
+  r := r || case when v_ok and v_n = 1
+                  and not exists (select 1 from public.pedidos where email = 'p14.g@example.com')
+                  and (select cantidad from public.productos where id = v_pika) = 0
+             then 'OK   ' else 'FALLA' end || ' 10. con piezas se crea (gratis); sin piezas: sin_stock y no se crea nada' || E'\n';
 
   raise exception E'RESULTADO DE LAS PRUEBAS 0014 (todo se deshizo, no quedó ningún cambio):\n%', r;
 end;

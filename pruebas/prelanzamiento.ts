@@ -22,7 +22,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { dominioValido, MARCA, urlPublicaSitio } from "@/config/marca";
-import { datosPendientes, esPendiente, NEGOCIO } from "@/config/negocio";
+import { datosPendientes, esPendiente, NEGOCIO, valor } from "@/config/negocio";
 
 const raiz = path.resolve(__dirname, "..");
 
@@ -44,6 +44,13 @@ export function revisarPrelanzamiento(produccion = false): string[] {
   else if (produccion && urlPublicaSitio() !== `https://${MARCA.dominio}`) {
     faltan.push(`Vercel (Production) → NEXT_PUBLIC_SITE_URL debe ser https://${MARCA.dominio} y es "${urlPublicaSitio() ?? "(vacía o inválida)"}"`);
   }
+  // El correo de contacto (reply_to de los correos, pie y páginas) debe ser
+  // del dominio de la tienda: si no, las respuestas de los clientes irían a
+  // un buzón que la tienda no controla.
+  const contacto = valor(NEGOCIO.correoContacto);
+  if (contacto && dominioValido(MARCA.dominio) && !contacto.toLowerCase().endsWith(`@${MARCA.dominio}`)) {
+    faltan.push(`src/config/negocio.ts → correoContacto (${contacto}) no es del dominio ${MARCA.dominio}`);
+  }
   if (esPendiente(NEGOCIO.casosDevolucion)) {
     faltan.push("src/components/politica-devoluciones.tsx → la política de devoluciones se muestra como BORRADOR pendiente de revisión legal");
   }
@@ -52,9 +59,9 @@ export function revisarPrelanzamiento(produccion = false): string[] {
     const texto = fs.readFileSync(archivo, "utf8");
     const relativo = path.relative(raiz, archivo);
     for (const m of texto.matchAll(/<Pendiente>([\s\S]*?)<\/Pendiente>/g)) {
-      // {expresión}: es el componente que muestra los datos de negocio.ts
-      // (ya contados arriba), no un texto pendiente escrito a mano.
-      if (/^\s*\{[\s\S]*\}\s*$/.test(m[1])) continue;
+      // El componente que muestra los datos de negocio.ts (ya contados
+      // arriba), no un texto pendiente escrito a mano.
+      if (m[1].trim() === "{dato.descripcion}" && relativo === path.join("src", "components", "legal.tsx")) continue;
       const linea = texto.slice(0, m.index).split("\n").length;
       faltan.push(`${relativo}:${linea} → ${m[1].replace(/\s+/g, " ").trim()}`);
     }
