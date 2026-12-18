@@ -126,21 +126,32 @@ function main() {
   ok(migrarCarrito(almacen({})) === null && CLAVES_ANTERIORES.length >= 2, "sin carrito: null");
 
   // ── 4. Datos del negocio ───────────────────────────────────────────────
+  // Datos ya dados por Javi (2026-12-18): razón social y correo de contacto;
+  // el RFC queda en null (no se publica). Lo demás sigue pendiente.
   const pendientes = datosPendientes();
-  ok(pendientes.length === Object.keys(NEGOCIO).length, `todos los datos del negocio siguen pendientes (${pendientes.length})`);
-  const sinContacto = armarCorreoPago(pedido, "https://t.example", false).texto;
-  ok(!sinContacto.includes("PENDIENTE") && !sinContacto.includes("Dudas"), "correo con datos pendientes: no muestra [PENDIENTE] ni contacto");
+  const campos = pendientes.map(([c]) => c);
+  ok(NEGOCIO.razonSocial === "Javier Zorrilla Barroeta" && NEGOCIO.correoContacto === "contacto@pokemart.com.mx"
+     && NEGOCIO.rfc === null && !campos.includes("razonSocial") && !campos.includes("correoContacto") && !campos.includes("rfc")
+     && pendientes.length === Object.keys(NEGOCIO).length - 3,
+    `razón social y correo llenos, RFC null (no se publica); ${pendientes.length} datos siguen pendientes`);
+  const fuente = fs.readFileSync(path.join(raiz, "src/config/negocio.ts"), "utf8");
+  ok(!/curp|domicilio fiscal|\b[A-ZÑ&]{3,4}\d{6}[A-Z0-9]{3}\b/i.test(fuente.replace(/RFC \(solo si emite factura\)|RFC \(solo si/g, "")),
+    "negocio.ts sin CURP, RFC ni domicilio fiscal escritos");
+  const conCorreo = armarCorreoPago(pedido, "https://t.example", false);
+  ok(conCorreo.texto.includes("¿Dudas? Escríbenos a contacto@pokemart.com.mx.") && !conCorreo.texto.includes("PENDIENTE")
+     && !conCorreo.texto.includes("WhatsApp") && conCorreo.html.includes("contacto@pokemart.com.mx"),
+    "correos: muestran el correo de contacto, nunca [PENDIENTE] ni el WhatsApp pendiente");
+  ok(renderToStaticMarkup(createElement(SiteFooter)).includes("mailto:contacto@pokemart.com.mx")
+     && !renderToStaticMarkup(createElement(SiteFooter)).includes("wa.me"),
+    "pie: correo de contacto y sin WhatsApp mientras siga pendiente");
   const original = { ...NEGOCIO };
-  Object.assign(NEGOCIO, { correoContacto: "hola@tienda.example", whatsapp: "5512345678" } satisfies Partial<Negocio>);
+  Object.assign(NEGOCIO, { whatsapp: "5512345678" } satisfies Partial<Negocio>);
   try {
     const c = armarCorreoPago(pedido, "https://t.example", false);
-    ok(c.texto.includes("¿Dudas? Escríbenos a hola@tienda.example o por WhatsApp al 5512345678.")
-       && c.html.includes("hola@tienda.example"),
-      "al llenar correo y WhatsApp en negocio.ts, los correos los muestran");
-    ok(renderToStaticMarkup(createElement(SiteFooter)).includes("mailto:hola@tienda.example")
-       && renderToStaticMarkup(createElement(SiteFooter)).includes("https://wa.me/525512345678"),
-      "y el pie de página también");
-    ok(datosPendientes().length === pendientes.length - 2, "datosPendientes ya no los cuenta");
+    ok(c.texto.includes("¿Dudas? Escríbenos a contacto@pokemart.com.mx o por WhatsApp al 5512345678."),
+      "al llenar el WhatsApp en negocio.ts, los correos lo muestran");
+    ok(renderToStaticMarkup(createElement(SiteFooter)).includes("https://wa.me/525512345678"), "y el pie de página también");
+    ok(datosPendientes().length === pendientes.length - 1, "datosPendientes ya no lo cuenta");
   } finally {
     Object.assign(NEGOCIO, original);
   }

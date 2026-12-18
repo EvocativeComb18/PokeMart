@@ -1,361 +1,336 @@
-# Informe: bloque 2026-12-17 (migraciones 0009-0012, marca y negocio, celular, panel, producción)
+# Informe: bloque 2026-12-18 (migraciones desde cero, 0011 y 0012 en desarrollo, 0013, datos de Javi, envío gratis, devoluciones)
 
-Rama `paso7-admin`, con push hecho (rama y tag `paso7-ok`). Fecha: 2026-12-17.
+Rama `paso7-admin`, con push hecho. Fecha: 2026-12-18.
 - Sin producción ni compras.
-- No leí `.env.local` ni ninguna clave.
+- No leí `.env.local`.
 - Sin merge a main.
+- Nunca usé `supabase login`, `link`, `db push` ni `--linked`.
 
-Informes anteriores en git: `git show 9702098:INFORME-ADMIN.md` y anteriores.
+Informes anteriores en git: `git show 28c777f:INFORME-ADMIN.md` y anteriores.
 
-## Resumen en 30 segundos
+## Resumen
 
-- **0009 y 0010 aplicadas en desarrollo** con SQL idéntico al archivo:
-  - el md5 de lo que guarda Supabase es igual al del archivo;
-  - pasan **todas** las pruebas SQL: 0003 28/28, 0005 17/17, 0006 9/9,
-    0007 6/6, 0008 26/26, 0009 15/15 y 0010 9/9;
-  - ninguna dijo FALLA.
-- **0011 y 0012 escritas, SIN aplicar.** Sus pruebas tampoco se han corrido:
-  no toqué desarrollo con ellas.
-- Las **312 pruebas locales** pasan, igual que lint, typecheck y build.
-  **Tag `paso7-ok` creado.**
-- Un **revisor independiente** revisó todo el diff: sin hallazgos altos. Corregí
-  lo que aplicaba; abajo está lo que queda.
-- **Tu `npm run dev` necesita reiniciarse**: responde 404 en /privacidad
-  porque moví la página.
+- **Migraciones desde cero:**
+  - Supabase local (Docker y CLI 3.6.0) aplicó **0001 a 0013 sin errores**;
+  - pasaron las **148 pruebas SQL**;
+  - el esquema es igual al de desarrollo, salvo permisos que dependen de las
+    opciones del proyecto (detalle abajo).
+- **0011 y 0012 aplicadas en desarrollo**, con md5 idéntico al archivo. Pasan
+  sus pruebas (15 y 8) y todas las anteriores: **141/141**.
+- **0013:** escrita y probada **solo en la base local**, sin aplicar en
+  desarrollo. Le quité la instrucción global.
+- **Script nuevo `pruebas/verificar-permisos.sql`:**
+  - desarrollo: **0 FALLA**;
+  - base nueva sin la 0013: 11 FALLA;
+  - base nueva con la 0013: 0 FALLA.
+- **Datos de Javi:** puse solo razón social y correo de contacto; RFC en
+  `null`. No escribí domicilio, CURP, teléfono ni nada del SAT.
+- **Envío gratis:** solo el análisis (abajo).
+- **Devoluciones:** borrador en /terminos y /envios-y-devoluciones, marcado
+  como pendiente de revisión legal.
+- **`jiti`:** declarado.
+- **Pruebas locales:** las 314 pasan, igual que lint, typecheck y build.
 
-## Archivos para adjuntar
+## 1. Docker, Supabase local y migraciones desde cero
 
-| Archivo | Qué es |
+- **Supabase CLI 3.6.0**, instalada con Homebrew a nivel de la Mac
+  (`brew install supabase/tap/supabase`). No está en `package.json`.
+- **Carpeta de prueba:** `~/pokemart-local-test`, fuera del repo, con:
+  - su `supabase/config.jsonc` y `.temp`;
+  - las migraciones 0001 a 0013 copiadas, con md5 idénticos a los del repo y
+    a los de desarrollo;
+  - una `seed.sql` solo local: un admin de prueba y los 3 productos de
+    ejemplo que usan las pruebas, con los mismos datos que desarrollo.
+- **Lo que no entró al repo:**
+  - un `supabase --version` que corrí desde el repo creó
+    `supabase/.temp/cli-latest` (solo dice "v3.6.0"). Lo borré; no entró a
+    git;
+  - el repo no tiene `config.toml` ni `.temp`.
+- **Arranque:** `supabase start` solo con base de datos, Auth, Storage, API y
+  Kong.
+- **Reinicios:** varios `supabase db reset`, todos con destino
+  `"kind":"local"`:
+  - 0001–0012: las 141 pruebas OK;
+  - 0001–0010: comparación con desarrollo antes de aplicar la 0011;
+  - 0001–0013: **148 pruebas OK**;
+  - 0001–0012 sin la 0013: para guardar el esquema y probar el script de
+    permisos.
+- **Al terminar:** `supabase stop`; no quedan contenedores corriendo.
+- **Espacio:** las imágenes de Supabase ocupan unos **3.66 GB**, más 79 MB de
+  volúmenes.
+
+| Imagen | Tamaño |
 |---|---|
-| `INFORME-ADMIN.md` | Este informe |
-| `supabase/migrations/0011_anonimizar_pedidos.sql` + `supabase/pruebas/0011_prueba.sql` | Anonimizar (sin aplicar; 15 pruebas) |
-| `supabase/migrations/0012_permisos_y_politicas.sql` + `supabase/pruebas/0012_prueba.sql` | rls_auto_enable y políticas (sin aplicar; 8 pruebas) |
-| `pruebas/comparar-esquema.sql` | Comparar el esquema de dos proyectos (solo lee) |
-| `docs/plan-envia.md` | Evaluación de Envía.com (sin código) |
-| `docs/renombrar-tienda.md` | Pasos para cambiar de nombre |
-| `docs/probar-en-celular.md` | Abrir la tienda en el celular (red de confianza) |
-| `docs/importar-productos.md` | Propuesta de importar CSV (sin implementar) |
-| `PRODUCCION.md` | Ahora con respaldos (8), monitoreo (9) y pagos acreditados tarde (6.1) |
-| `src/config/marca.ts`, `src/config/negocio.ts` | Marca y datos del negocio en un solo lugar |
+| postgres 17.12 | 1.61 GB |
+| storage-api | 1.12 GB |
+| realtime | 0.59 GB |
+| kong | 0.21 GB |
+| gotrue | 0.09 GB |
+| postgrest | 0.04 GB |
+
+  - Realtime se descargó aunque lo excluí.
+  - La imagen `so2` (464 MB) ya estaba antes y no es de esto.
+  - Para liberar el espacio: `docker image prune -a` (borra **todas** las
+    imágenes que no se usen) o, desde Docker Desktop, borra las imágenes
+    `public.ecr.aws/supabase/*`.
+
+### Comparación: base nueva contra desarrollo, las dos con 0001–0012 (`pruebas/comparar-esquema.sql`)
+
+| Categoría | Resultado |
+|---|---|
+| Columnas (82), restricciones (69), índices (19), RLS (7), políticas (12), permisos de tablas (21), disparadores (2) | **Idénticos** |
+| Extensiones (6, pg_cron incluido), tareas de pg_cron (3), bucket `productos` | **Idénticos** |
+| Código de las 29 funciones (md5 de cada una) | **Idéntico** |
+| `rls_auto_enable` y el disparador de eventos `ensure_rls` | Solo en desarrollo: los crea una **opción de Supabase**. Ninguna migración los necesita, porque todas activan RLS a mano. |
+| Permisos de las secuencias `pedidos_numero_seq`, `pedido_items_id_seq` y `pedidos_eventos_id_seq` | **Diferencia:** en la base nueva, anon, authenticated y service_role tienen usage, select y update; en desarrollo, nada. Vienen de los **permisos por omisión** (opción de exponer automáticamente lo nuevo). |
+| `es_url_checkout_mp` | **Diferencia:** en la base nueva la ejecuta service_role; en desarrollo, nadie. |
+| `is_admin()` | **Diferencia:** en la base nueva también service_role; en desarrollo, solo authenticated. |
+| Funciones de disparador | Iguales en las dos: `productos_actualizar_updated_at` abierta (no es un riesgo) y `pedidos_actualizar_actualizado_en` cerrada. |
+
+**Otras dependencias de cosas hechas a mano:**
+- 0001 a 0004 no aparecen en `supabase_migrations` de desarrollo, porque se
+  corrieron a mano.
+- 0001 usa `auth.users`, así que solo funciona en Supabase.
+
+## 2. 0013 (permisos explícitos): escrita, probada en la base local, NO aplicada en desarrollo
+
+Partes 1 a 4: revisadas por ti, sin cambios.
+1. Las 3 secuencias, sin permisos para la API.
+2. `es_url_checkout_mp`, sin API.
+3. `is_admin`, solo authenticated.
+4. Funciones de disparador, sin permiso de ejecutar.
+
+Parte 5: permisos por omisión de lo que cree `postgres` en `public`.
+- Tablas, secuencias y funciones nuevas quedan sin permisos directos para
+  anon, authenticated y service_role.
+- **Quité la instrucción global** (`alter default privileges for role
+  postgres revoke execute on functions from public`).
+
+**Por qué la quité.** En Postgres, cualquier función nueva la puede ejecutar
+PUBLIC (todos), y eso **no se puede quitar solo para un esquema**: lo
+comprobé en la base local. La instrucción tendría que ser global, y entonces:
+- **afecta a todo lo que cree `postgres` en cualquier esquema**, incluidas las
+  funciones que alguien cree después desde el SQL Editor o el panel de
+  Supabase: quedarían sin acceso para la API sin que nadie lo note;
+- **no afecta a las funciones de Supabase:** las crean otros roles
+  (`supabase_admin`, `supabase_auth_admin`, `supabase_storage_admin`), y las
+  instrucciones de este tipo solo valen para el rol que se nombra;
+- **extensiones:** en Supabase, `postgres` no es superusuario (lo verifiqué
+  en local) y solo puede crear extensiones "de confianza", cuyos objetos
+  quedan a nombre del superusuario. En la práctica no les afectaría, pero no
+  lo puedo garantizar para cualquier extensión futura;
+- **no cambia nada existente.** Se podía revertir con `alter default
+  privileges for role postgres grant execute on functions to public`.
+
+**Lo que se hace en su lugar** (ya es la regla de todas las migraciones):
+cada función nueva lleva su `revoke execute ... from public`, y
+`verificar-permisos.sql` marca FALLA si alguna queda abierta.
+
+**Pruebas:** `0013_prueba.sql` (7) pasa en la base local. Entre ellas, que el
+admin sigue editando productos (el disparador funciona) y que crear pedidos y
+eventos sigue funcionando sin permisos en las secuencias.
+
+### La alternativa: proyecto con la exposición automática apagada, más el script de verificación
+
+1. Al crear el proyecto de producción, dejar **apagada** la opción de la API
+   que expone automáticamente las tablas y funciones nuevas, igual que en
+   desarrollo. Con eso, una base nueva queda como desarrollo, sin la 0013.
+2. Después de correr las migraciones, correr **`pruebas/verificar-permisos.sql`**
+   (solo lee). Compara cada permiso de la API con una lista explícita de lo
+   permitido:
+   - permisos de tablas por rol;
+   - ningún permiso en secuencias;
+   - cada función con sus roles exactos, y nunca PUBLIC;
+   - RLS activado en todas las tablas;
+   - `search_path` fijo en las funciones security definer;
+   - el bucket y las 3 tareas de pg_cron.
+
+   La última fila debe decir **`RESUMEN: 0 FALLA`**.
+3. Si sale alguna FALLA (por ejemplo, la opción quedó encendida), se corre la
+   0013 y se vuelve a verificar.
+
+**Resultados del script:**
+
+| Base | Resultado |
+|---|---|
+| Desarrollo (hoy) | **0 FALLA**, 1 AVISO (`productos_actualizar_updated_at`, función de disparador), 95 OK |
+| Base nueva con 0001–0012 | **11 FALLA**: las 9 de secuencias, `es_url_checkout_mp` e `is_admin` |
+| Base nueva con 0001–0013 | **0 FALLA**, 0 AVISO, 94 OK |
+
+**Mi recomendación:** las dos cosas a la vez, porque no se estorban:
+- crear producción con la opción apagada y verificar con el script;
+- aplicar la 0013, que deja escrito en git lo que hoy depende de una casilla.
+
+Si prefieres no aplicarla, basta con la opción apagada y 0 FALLA en el
+script.
+
+## 3. 0011 y 0012 en desarrollo
+
+- **0011:** aplicada; md5 guardado `b382a20bed3a35804390c05c43e1713d`, igual
+  al del archivo.
+- **0012:** aplicada en el segundo intento, después de que aprobaste la
+  confirmación del conector de Supabase en esta conversación; md5
+  `0998c55027d78dd81e9fc38b60e59784`, igual al del archivo.
+- **El primer intento de la 0012** (2026-12-17) no se aplicó: nadie respondió
+  la confirmación a tiempo. Comprobé que no quedó nada a medias.
+- **Pruebas:** en desarrollo pasaron las **141** (resultados abajo).
+
+## 4. Datos de Javi
+
+En `src/config/negocio.ts` puse **solo** tres valores:
+- `razonSocial = "Javier Zorrilla Barroeta"`;
+- `correoContacto = "contacto@pokemart.com.mx"`;
+- `rfc = null`, con un comentario: no se publica en el sitio.
+
+Lo demás sigue en `pendiente()`. No escribí domicilio, CURP, teléfono ni
+nada de las constancias del SAT. Una prueba nueva revisa que `negocio.ts` no
+tenga ningún CURP ni RFC.
+
+**Dónde se ve ya:**
+- el nombre de Javi en /terminos y /privacidad;
+- el correo de contacto en el pie, en los tres correos ("¿Dudas? Escríbenos
+  a contacto@pokemart.com.mx.") y en las páginas.
+
+El RFC no aparece en ninguna página. `npm run prelanzamiento` bajó a **29
+pendientes**, contando los nuevos del borrador de devoluciones.
+
+**Ojo:**
+- Dos pruebas locales revisaban que en los correos no hubiera ninguna "@",
+  para que no se colara el correo del comprador. Ahora permiten solo el
+  correo de la tienda y siguen exigiendo que no aparezca ningún otro.
+- No toqué el dominio (`MARCA.dominio` sigue en `null`) aunque el correo sea
+  de `pokemart.com.mx`. Dime si ese es el dominio de la tienda.
+
+## 5. Envío gratis arriba de un monto: análisis (sin implementar)
+
+**Hoy, el envío lo decide el código, no la base:**
+- `src/lib/envio.ts` define `ENVIO_FIJO_CENTAVOS` ($150, provisional), y
+  `costoEnvioCentavos()` cobra esa tarifa si hay productos;
+- el servidor se la pasa a `crear_pedido` como `p_envio_centavos`
+  (`src/lib/pedidos/pedidos.ts:40`);
+- `crear_pedido` calcula el **subtotal con los precios de la base**, guarda
+  el envío tal como le llega y cuadra el total.
+
+**El problema:** el envío gratis depende del subtotal, y el subtotal real
+solo lo sabe la base al crear el pedido. El código solo tiene la cotización
+del carrito, que no es un compromiso. Si un precio cambia entre la
+cotización y el pedido, el código podría decidir mal (envío gratis por
+debajo del monto, o cobrado por encima).
+
+**Por eso la decisión tiene que tomarla `crear_pedido`, y hace falta una
+migración: sería la 0014**, porque la 0013 ya está ocupada.
+
+| Dónde | Qué cambiaría |
+|---|---|
+| **SQL (0014)** | `crear_pedido` recibe un parámetro nuevo `p_envio_gratis_desde_centavos integer default null`. Si el subtotal calculado por la base llega a ese monto, guarda `envio_centavos = 0`; si no, la tarifa. Como cambia la firma, se borra la versión de 4 parámetros y se crea la de 5, con sus `revoke`/`grant`. El parámetro opcional mantiene funcionando las llamadas de 4 argumentos de todas las pruebas SQL. **Alternativa:** guardar el monto en una tabla de ajustes, como `ajustes_privacidad`, para que Javi lo cambie sin desplegar. |
+| **Código** | `src/lib/envio.ts`: agregar `ENVIO_GRATIS_DESDE_CENTAVOS: number \| null` (null = sin envío gratis, PENDIENTE de Javi) y `costoEnvioCentavos(subtotal)`. `cotizar.ts`, con la misma regla para el carrito (solo informativa). `pedidos.ts`, para pasar el monto a `crear_pedido`. La orden de Mercado Pago ya omite la línea de envío cuando vale 0 (`checkout/acciones.ts:121`). |
+| **Textos** | **Carrito y checkout:** "Envío: Gratis" cuando aplique, y "Te faltan $X para envío gratis" cuando no. **/envios-y-devoluciones, preguntas frecuentes y /terminos:** "Envío gratis en compras desde $X; si no, $150". **Correo de pago:** "Envío: Gratis" en lugar de "$0.00". |
+| **Pruebas** | **SQL (0014):** justo en el monto, un centavo abajo, sin monto (null), un cambio de precio entre la cotización y el pedido, y que el total cuadre. **Locales:** `costoEnvioCentavos`, cotización y textos. |
+
+**Falta:** el monto, que lo decide Javi, y si quieres el monto en el código o
+en una tabla de ajustes.
+
+## 6. Política de devoluciones (borrador)
+
+- **El componente** `src/components/politica-devoluciones.tsx` se muestra en
+  /terminos (sección 8) y en /envios-y-devoluciones.
+- **Mientras `casosDevolucion` siga pendiente**, muestra un recuadro **"BORRADOR
+  de política de devoluciones, pendiente de revisión legal"** con:
+  1. **Producto dañado o distinto:** avisar dentro de los días de
+     `diasParaReportarProblema` (pendiente), al correo de contacto, con fotos.
+     Queda `[PENDIENTE]` qué solución se da, quién paga el regreso y en
+     cuánto tiempo se reembolsa.
+  2. **Arrepentimiento de un producto sellado:** se puede devolver sin abrir
+     ni usar, en su empaque original, dentro de los **5 días hábiles**
+     siguientes a recibirlo. Queda `[PENDIENTE]` quién paga el regreso, cómo
+     se entrega y en cuánto tiempo se reembolsa.
+  3. `[PENDIENTE]` qué aplica a las cartas sueltas.
+- **Lo que ya no está:** el texto anterior de "Aceptamos devoluciones en
+  estos casos: [PENDIENTE]".
+- **En ningún texto dice que no haya cambios ni devoluciones** (lo revisé con
+  `grep`).
+- **Cuando se apruebe la política,** se llenan `casosDevolucion` y
+  `condicionesDevolucion` en `negocio.ts` y el borrador desaparece solo.
+- **`npm run prelanzamiento`** ahora también revisa los componentes y avisa
+  que la política sigue en borrador.
+
+## 7. jiti
+
+- **Qué cambió:** `npm install --save-dev "jiti@^2.7.0"`. En `package.json`,
+  una línea en devDependencies. En `package-lock.json`, **una sola línea**:
+  la misma dependencia en la lista de la raíz. La versión resuelta sigue
+  siendo 2.7.0, la misma que ya llegaba por eslint y tailwind; no se
+  descargó ningún paquete nuevo.
+- **Para qué sirve:** si eslint o tailwind dejan de depender de jiti, el
+  `prebuild` (que la usa) sigue funcionando en Vercel.
+- **Aviso de npm:** salieron 2 alertas, solo en herramientas de desarrollo
+  (`cross-spawn`, crítica pero solo en Windows, y `minimatch`, baja), las
+  dos dentro de eslint. **`npm audit --omit=dev`: 0 vulnerabilidades** en lo
+  que llega a producción. No vienen de jiti y no corrí `npm audit fix` sin tu
+  permiso.
+- **Después del cambio:** lint, typecheck, las 314 pruebas locales y el build
+  pasan.
+
+## 8. Anonimizar sin botón (tu decisión)
+
+Agregué la sección **10 de `PRODUCCION.md`**. Desde el SQL Editor,
+`anonimizar_pedido()` no funciona, porque exige la sesión de un admin.
+`pedido_anonimizar_datos(<id>, null)` sí funciona, pero tiene dos problemas:
+- **se salta todas las revisiones** (estado, revisión abierta y tiempo);
+- deja el evento con el texto "depuración automática por plazo".
+
+El procedimiento escrito:
+1. **Revisar** el pedido con una consulta de solo lectura.
+2. **Anonimizar** con las mismas condiciones dentro del `WHERE`: si no se
+   cumplen, no hace nada. Validé la sintaxis con `EXPLAIN` en desarrollo,
+   sin ejecutarlo.
+3. **Comprobar** el resultado.
+
+Recuerda que Mercado Pago y Resend guardan sus propias copias del correo.
 
 ## Commits
 
 | Commit | Qué | Verificación |
 |---|---|---|
-| `6149d68` | 0009 y 0010 aplicadas; aviso del límite por IP; firma solo en minúsculas; fotos por Route Handler; `comparar-esquema.sql` | lint, typecheck, pruebas, build |
-| `13abd28` | 0011 y 0012 (sin aplicar) y `plan-envia.md` | lint y typecheck (solo SQL, documentos y una etiqueta; build no) |
-| `1729e6a` | Marca y datos del negocio; páginas de envíos y preguntas; prelanzamiento; privacidad | lint, `tsc`, pruebas, build y `next start` |
-| `911a2aa` | Celular (16 px, 44 px, desbordes) y `allowedDevOrigins` | lint, `tsc`, pruebas (build en el último commit) |
-| `b38b5ce` | Panel: búsqueda, filtro y Duplicar; propuesta de importar CSV | lint, `tsc`, pruebas (build en el último commit) |
-| `74576d4` | `PRODUCCION.md` | solo documentación |
-| `c8126a1` | Correcciones de la revisión independiente y CLAUDE.md | lint, typecheck, pruebas y **build** |
-| (este) | INFORME-ADMIN.md | — |
+| (este) | 0013 (sin la parte global) y su prueba; `verificar-permisos.sql`; datos de Javi; borrador de devoluciones; prelanzamiento en componentes; `jiti`; pruebas ajustadas; CLAUDE.md, PRODUCCION.md e informe | lint, typecheck, 314 pruebas locales, build y `next start` (páginas con 200) |
 
-## Cambios: tu corrección y los puntos 1 a 15
-
-**Corrección al 4: `confirmar_pago` NO reembolsa.** Leí la versión vigente
-(de la 0008) y lo dejé escrito así en CLAUDE.md y en PRODUCCION.md (6.1).
-
-Si llega un cobro aprobado, en MXN y por el monto exacto, para un pedido ya
-`cancelado`, llama a `pedido_reapartar_stock`. Esa función intenta descontar
-**todas** las piezas: todo o nada, y no revisa si el producto sigue
-publicado.
-- **Si alcanzan:** el pedido queda `pagado` (`pagado_tras_vencer`) y sale el
-  correo de pago.
-- **Si falta alguna:**
-  - no se descuenta nada y el pedido sigue `cancelado`;
-  - queda `requiere_revision` con `pagado_sin_stock: pago <id>` y
-    `mp_estado = 'approved'`;
-  - no sale correo.
-- **El reembolso lo hace Javi a mano** en Mercado Pago y después resuelve la
-  revisión con una nota.
-
-Además cambié el correo "pago en proceso". Decía "te reembolsaremos"; ahora
-dice "revisaremos tu caso y te devolveremos el pago por Mercado Pago".
-
-**1. 0009 y 0010.**
-- **Antes de aplicar** comprobé que no existía ninguna columna, función ni
-  tabla de ellas. Las apliqué con el conector, en orden y con el contenido
-  exacto de cada archivo.
-- **md5 de lo guardado en `supabase_migrations`:**
-  - 0009 `3127ff2e0ff45f11c9af1eec399e35aa`;
-  - 0010 `5eb7e8379511f82f37b20f8e1786af05`.
-
-  Los dos son iguales al md5 del archivo.
-- **`has_function_privilege`:**
-
-| Función | public | anon | authenticated | service_role | security definer / search_path |
-|---|---|---|---|---|---|
-| `admin_cancelar_pedido_pagado(uuid,text)` | no | no | **sí** | no | sí / vacío |
-| `admin_contadores()` | no | no | **sí** | no | sí / vacío |
-| `reclamar_correo_proceso(uuid)` | no | no | no | **sí** | sí / vacío |
-| `marcar_correo_proceso_enviado(uuid)` | no | no | no | **sí** | sí / vacío |
-| `liberar_correo_proceso(uuid)` | no | no | no | **sí** | sí / vacío |
-| `rate_limit_check(text,text,integer,integer)` | no | no | no | **sí** | sí / vacío |
-| `productos_actualizar_updated_at()` | sí | sí | sí | sí | **no** (invoker) / vacío |
-
-- **`productos_actualizar_updated_at`:** cualquiera la puede ejecutar, pero
-  es una función de disparador, y Postgres no deja llamarla fuera de un
-  disparador. No hay riesgo y no la cambié.
-- **`rls_auto_enable`:** salió en la misma revisión. Es security definer y
-  anon la puede ejecutar por `/rest/v1/rpc`; el asesor de Supabase lo marca
-  como aviso. Lo quita la 0012.
-
-**2. `[limite_ip/abierto]`.**
-- Ahora es `console.warn`, que no sale como alerta roja de Next, y se
-  registra **una vez por cubeta**: `[limite_ip/abierto] codigo=… cubeta=…`.
-- Con la 0010 aplicada no debería salir. Si sale, falta `LIMITE_IP_SECRETO`
-  o algo falla.
-
-**3. Firma del webhook.**
-- `firma.ts` acepta **solo** `data.id` en minúsculas.
-- El registro dice `[webhook] firma=ok`.
-- Pruebas: 8, incluida "firmado tal cual (con mayúsculas) → inválida".
-- Anotado en CLAUDE.md y en la guía de la prueba pública.
-
-**4. `liberar_pedidos_vencidos`.** Sin cambios. La decisión quedó anotada
-(ver la corrección de arriba).
-
-**5. Fotos (hallazgo B4).**
-- **Cómo se sube:** con el Route Handler `POST /admin/fotos/subir`, solo para
-  admin. Antes de leer el cuerpo revisa:
-  1. que el **Origin** sea el del sitio;
-  2. que quien la manda sea **admin**;
-  3. el **Content-Length**: obligatorio y de máximo 4 MB + 64 KB.
-
-  Después aplica las mismas reglas de siempre: formato por los bytes,
-  nombre uuid y `updated_at`.
-- **Límite de las Server Actions:** el `bodySizeLimit` bajó de **4.5 MB a
-  128 KB**. "Quitar foto" sigue siendo una Server Action, porque es pequeña.
-- **Lo que no se puede subir:** sin sesión, el proxy manda a `/login`; desde
-  otro sitio responde 403.
-
-**6. 0011 (sin aplicar).** Hace cuatro cosas:
-- **`anonimizar_pedido(pedido)`, solo admin:**
-  - solo pedidos `enviado` o `cancelado` sin revisión abierta;
-  - responde `muy_reciente` si el pedido se envió hace menos de 1 día, o si
-    se canceló hace menos de 30 días y tuvo orden de Mercado Pago;
-  - reemplaza nombre, correo (`anonimizado@pedido.invalid`), teléfono,
-    dirección, guía y los textos libres de Javi;
-  - conserva montos, productos, paquetería y estado de la República;
-  - deja el evento `datos_anonimizados`.
-- **`depurar_pedidos_antiguos()`:** corre cada día con pg_cron (09:23 UTC).
-- **Tabla `ajustes_privacidad`:** el plazo está en **`plazo_conservacion_dias`
-  = NULL: PENDIENTE del abogado**. Mientras sea NULL, la depuración no hace
-  nada.
-- **El mismo plazo** se pone en `src/config/negocio.ts`.
-
-No hice el botón del panel, porque la función no existe hasta aplicar la
-0011.
-
-**7. `docs/plan-envia.md`.** Cubre:
-- **la API:** rate, generate, cancel, generaltrack, pickup, código postal y
-  webhooks firmados con HMAC;
-- **los costos:** saldo prepago, sobrepeso y zona extendida;
-- **los riesgos:** guía doble si se corta la red, errores con HTTP 200 y
-  privacidad;
-- **tres opciones,** y recomiendo empezar por la **A**: solo en el panel, sin
-  tocar el checkout;
-- **las preguntas para Envía.**
-
-Lo no documentado está marcado como tal.
-
-**8. Marca en un solo lugar (`src/config/marca.ts`).**
-- **Quién la lee:** la barra, el pie, los títulos de todas las páginas, Open
-  Graph, los 3 correos, la descripción de la orden de Mercado Pago, los
-  legales, el emblema (`conNombre` da el nombre accesible) y robots y
-  sitemap (`dominio` como respaldo de `NEXT_PUBLIC_SITE_URL`).
-- **Lo que no depende del nombre:**
-  - la clave del carrito ahora es neutral (`tienda.carrito.v1`) y migra sola
-    desde `pokemart.carrito.v1` y `holo.carrito.v1`;
-  - la cookie ahora es `pedido_pendiente`; lee también la anterior y la
-    borra al guardar.
-- **Prueba:** `pruebas/marca/prueba-marca.ts` (20) cambia el nombre en vivo y
-  revisa correos, Mercado Pago, títulos, pie y emblema. Además falla si el
-  nombre aparece escrito a mano en otro archivo de `src/`; me atrapó un
-  comentario.
-- **Pasos para renombrar:** `docs/renombrar-tienda.md`.
-
-**9. Datos del negocio (`src/config/negocio.ts`).**
-- Los 15 datos que pediste, cada uno como `pendiente("…")`.
-- **Quién los lee:**
-  - /terminos y /privacidad;
-  - el pie;
-  - los correos (solo los datos ya llenos, por ejemplo "¿Dudas? Escríbenos
-    a…");
-  - las páginas **/envios-y-devoluciones** y **/preguntas-frecuentes**,
-    enlazadas desde el pie y desde el checkout.
-- Las cuatro páginas ahora tienen barra y pie (grupo de rutas `(info)`; las
-  URL no cambian).
-- **`pruebas/prelanzamiento.ts`** corre antes de cada `npm run build` y lista
-  **27 pendientes**: los de `negocio.ts`, el dominio, cada `[PENDIENTE]`
-  legal escrito en las páginas y los borradores. **En la producción de
-  Vercel el build falla**; en tu Mac y en las vistas previas solo avisa.
-  `npm run prelanzamiento` sirve para revisarlo a mano.
-
-**10. Celular** (auditoría de código; no hay navegador en esta Mac).
-
-| Revisé | Resultado |
-|---|---|
-| Meta viewport | `width=device-width, initial-scale=1`; no se bloquea el zoom. Lo dejé explícito y agregué `theme-color`. |
-| Letra de los campos (16 px o más) | **Falla corregida:** los campos de los filtros del catálogo tenían 15 px (zoom en iPhone) y ahora tienen 16. Checkout, login y panel ya tenían 16–17. |
-| Áreas táctiles de 44 px | **Corregidas:** enlaces de la barra, contador del carrito, botones − y + (eran de 36 px), "Quitar", paginación, filtros, enlaces del pie, casilla de términos (ahora toda la etiqueta), menú del panel y "Quitar" foto. |
-| `autocomplete` / `inputMode` / `type` en el checkout | Ya estaban bien: name, email, tel-national, address-line1/2, postal-code, address-level1/2. Agregué al correo `inputMode="email"`, sin mayúscula ni corrector; al nombre, mayúscula por palabra; al código postal, `pattern="[0-9]{5}"` sin corrector. |
-| Desborde horizontal | Las tablas del panel ya se desplazan dentro de su recuadro. Agregué `overflow-wrap: break-word` global (correos y guías largas). En pantallas de menos de 380 px se esconde "Por qué PokeMart" de la barra. El correo del admin se recorta. |
-| Breakpoints | `sm`/`md` bien usados: el checkout y el carrito pasan a una columna. |
-
-También agregué `allowedDevOrigins` **solo en `next dev`**, con las IPv4
-privadas exactas de tu Mac (no rangos enteros), y la guía
-`docs/probar-en-celular.md`, con sus advertencias de seguridad.
-
-**11. Panel.**
-- **Búsqueda por nombre:** sin acentos y con los comodines escapados.
-- **Filtro:** Todos, Borradores, Publicados y **Pocas piezas** (3 o menos,
-  marcadas en amarillo).
-- **"Duplicar producto"** en la página de edición:
-  - crea un borrador, con slug `-copia`, o `-copia-2`, `-copia-3`… si ya
-    existe;
-  - **no copia las fotos**: si dos productos compartieran el mismo archivo,
-    quitar la foto de uno la borraría del otro;
-  - revisa `verificarAdmin` primero y RLS al insertar.
-- **Pruebas:** 24.
-- **Propuesta de CSV:** `docs/importar-productos.md`.
-
-**12. PRODUCCION.md.**
-- **Sección 8:** respaldos por plan.
-  - **Free:** ninguno descargable.
-  - **Pro:** 7 días.
-  - **Team:** 14 días.
-  - **Enterprise:** hasta 30 días.
-  - **PITR:** complemento de pago.
-  - **Fotos:** no van en el respaldo de la base.
-  - **Exportación manual** con la Supabase CLI. No está instalada: hay que
-    instalarla aparte y lo vemos juntos.
-  - Dónde guardar el respaldo: tiene datos personales.
-  - Una prueba de restauración en un proyecto temporal.
-- **Sección 9:** qué vigilar.
-  - cada día: panel, webhooks de Mercado Pago y Resend;
-  - una tabla de búsquedas en los registros de Vercel;
-  - consultas SQL de solo lectura cada semana: fallos de pg_cron, pagados
-    sin enviar, correos que no salieron y pedidos en revisión.
-
-**13. Cookies.**
-- **Confirmado en el código:** solo hay cookies técnicas: el carrito en
-  `localStorage`, `pedido_pendiente` y la sesión `sb-` del panel. No hay
-  analítica, píxeles, scripts ni fuentes de terceros. El Aviso de
-  privacidad ya lo dice y explica por qué no se pide aceptar cookies.
-- **Lo que podría contradecirlo:** el **seguimiento de clics y aperturas de
-  Resend** en los correos. No es una cookie del sitio, pero sí rastreo.
-  Quedó como `[PENDIENTE]` en /privacidad: hay que apagarlo antes de lanzar.
-- **Lo que corregí:** el aviso decía que Resend solo mandaba el correo de
-  pago; ahora menciona los tres.
-- **¿Hace falta un aviso de cookies?** Por lo que revisé, no: no hay cookies
-  más allá de las técnicas. Que lo confirme el abogado.
-
-**14. Migraciones desde cero.**
-- **Lo que no pude hacer:**
-  - Docker Desktop está instalado, pero **no está corriendo**, y no hay
-    Supabase CLI ni Postgres local;
-  - correr la Supabase CLI local requiere Docker y **descargar la CLI y sus
-    imágenes**. No instalé nada.
-- **Lo que hice:**
-  - `pruebas/comparar-esquema.sql`, que solo lee y compara tablas, columnas,
-    restricciones, índices, RLS, políticas, permisos de tablas, secuencias y
-    funciones por rol, md5 del código de cada función, disparadores,
-    extensiones, disparadores de eventos, el bucket y pg_cron;
-  - lo corrí en desarrollo, solo en lectura: **TOTAL
-    `48060d11bccf7bb91878bf9fe53cdb65`**, 269 líneas antes de agregarle las
-    secuencias. Tu corrida dará otro TOTAL porque ahora incluye las
-    secuencias.
-  - Comparé el md5 del código de las **26 funciones** de desarrollo con su
-    última definición en las migraciones: **todas idénticas**.
-- **Dependencias de cosas hechas fuera de las migraciones:**
-  1. `rls_auto_enable` y el disparador de eventos `ensure_rls` los **crea
-     Supabase**, según una opción al crear el proyecto. No están en ninguna
-     migración.
-  2. Los **permisos por omisión del proyecto.** En desarrollo, las tablas y
-     funciones nuevas no quedan expuestas a la API, y las secuencias son
-     solo del dueño. Las migraciones quitan permisos de tablas y funciones
-     de forma explícita, pero **no** de secuencias ni de funciones de
-     disparador. Un proyecto con otra opción daría diferencias ahí.
-  3. 0001 a 0004 se corrieron a mano y **no aparecen** en
-     `supabase_migrations` (0005 a 0010 sí).
-  4. 0001 usa `auth.users`, así que solo funciona en Supabase, no en un
-     Postgres solo.
-- Lo anoté en PRODUCCION.md: crear producción con las mismas opciones y
-  comparar con el script.
-
-**15. 0012 (sin aplicar).**
-- Quita a public, anon y authenticated el permiso de ejecutar
-  `rls_auto_enable`, si existe. El disparador de eventos sigue funcionando.
-- **Políticas de lectura de productos:** quedaron **una por rol**, no una
-  sola para los dos roles:
-  - anon: `activa`;
-  - authenticated: `activa or (select is_admin())`.
-- **Por qué no una sola:** anon no tiene permiso de ejecutar `is_admin()`, y
-  Postgres revisa ese permiso al preparar la consulta. Una política
-  compartida rompería el catálogo público, o habría que darle a anon permiso
-  sobre `is_admin()`, que es peor.
-- **Qué resuelve:** el aviso "Multiple Permissive Policies" del asesor de
-  Supabase, que solo marcaba al rol authenticated.
-- **Pruebas:** 8, entre ellas que anon no ve inactivos ni buscándolos por id,
-  que un usuario sin rol admin solo ve activos y que el admin ve borradores.
-
-## Revisión independiente (después de terminar)
-
-Sin hallazgos altos.
-
-**Corregido:**
-- guardia de tiempo en `anonimizar_pedido`, con una prueba nueva, la 6b;
-- el seguimiento de Resend, marcado en /privacidad;
-- el texto de anonimización: ahora dice "enviado o cancelado" y que los
-  pedidos en revisión se conservan;
-- preguntas frecuentes y envíos ya no prometen correos si el correo no está
-  configurado;
-- el sitemap ya no lista páginas con noindex;
-- la subida de fotos detrás de un túnel o desde el celular: solo en
-  `next dev` acepta el host con http y https.
-
-**Queda sin corregir** (anotado en CLAUDE.md):
-- **`jiti`:** lo usa `prebuild`, pero llega solo como dependencia indirecta.
-  Declararlo cambia el lockfile; dime si lo hago.
-- **El candado de prelanzamiento se salta** si alguien cambia el Build
-  Command de Vercel a `next build`.
-- **Pago muy tardío:** un pago que llegue más de 30 días después de cancelar
-  un pedido ya anonimizado lo marcaría pagado sin dirección. Es muy
-  improbable; se arreglaría con otra migración.
-- **El aviso `limite_ip/abierto`** sale una vez por cubeta: un segundo
-  motivo distinto no se registra. Solo pasa en desarrollo.
-
-## Resultados de las pruebas SQL, línea por línea (desarrollo, 2026-12-17, después de aplicar 0009 y 0010)
+## Resultados de las pruebas SQL en DESARROLLO, línea por línea (2026-12-18, después de aplicar 0011 y 0012): 141/141
 
 ```
-### 0009 (15/15)
-OK    1. sin sesión y service_role: sin permiso de ejecutar y nada cambia (12/12)
-OK    2. usuario sin rol admin: no_autorizado y nada cambia
-OK    3. motivo de menos de 3 caracteres: datos_invalidos
-OK    4. pedido sin pagar: no_pagado (no_pagado)
-OK    5. pedido enviado: ya_enviado (ya_enviado)
+### 0012 (8/8)
+OK    1. rls_auto_enable: sin permiso para public, anon ni authenticated
+OK    2. tabla nueva: ensure_rls le sigue activando RLS
+OK    3. una política de lectura para anon y una para authenticated (1/1)
+OK    4. authenticated: activa o (select is_admin()); anon: activa
+OK    5. anon: 0 inactivos y ve los 14 activos
+OK    6. anon no ve el borrador ni buscándolo por id
+OK    7. usuario sin rol admin: 0 inactivos, 14 activos
+OK    8. admin: ve todos, también el borrador (17)
+### 0011 (15/15)
+OK    1. anonimizar_pedido: solo authenticated (3/3)
+OK    2. depuración, núcleo y ajustes: sin acceso desde la API (3/3)
+OK    3. usuario sin rol admin: no_autorizado y nada cambia
+OK    4. pendiente y pagado sin enviar: no_permitido y datos intactos (no_permitido/no_permitido)
+OK    5. pedido en revisión: en_revision (en_revision)
 OK    6. pedido inexistente: no_existe
-OK    7. pagado: cancelado, motivo guardado y stock exacto (+2 Pikachu, +3 Lugia)
-OK    8. cancelar otra vez: ya_cancelado y el stock no sube de nuevo
-OK    9. evento pedido_cancelado con detalle fijo y sin datos personales (1)
-OK    10. pedido cancelado: no se reclama el correo de pago
-OK    11. bloqueo: pedido primero, productos en orden por id; security definer
-OK    12. contador por_enviar exige mp_estado approved (2)
-OK    13. correo en proceso: solo con processing guardado, una sola vez
-OK    14. pago aprobado: no se reclama el correo en proceso
-OK    15. correo en proceso: solo service_role (3/3)
-### 0010 (9/9)
-OK    1. 3 permitidas, la 4a rechazada con segundos para reintentar (373 s)
-OK    2. otra clave (otra IP) sigue permitida
-OK    3. otra cubeta de la misma IP sigue permitida
-OK    4. en la ventana siguiente vuelve a permitir
-OK    5. clave que no es HMAC, cubeta rara o ventana enorme: datos_invalidos (3/3)
-OK    6. permisos: solo service_role ejecuta; nadie lee la tabla (4/4)
-OK    7. la tabla rechaza una IP en claro (solo HMAC de 64 hex)
-OK    8. pg_cron: limpieza cada hora de filas de más de 1 día
-OK    9. service_role sin permisos sobre public.admins
+OK    6b. recién enviado o cancelado con orden de MP reciente: muy_reciente (muy_reciente/muy_reciente)
+OK    7. enviado: datos personales borrados; montos, productos, paquetería y estado intactos
+OK    8. anonimizar otra vez: ya_anonimizado y un solo evento
+OK    9. evento datos_anonimizados del admin, sin datos personales
+OK    10. cancelado: anonimizado, también el motivo escrito
+OK    11. plazo vacío (pendiente): la depuración no toca nada
+OK    12. plazo 365 días: solo el pedido cerrado y viejo (1), evento sin admin
+OK    13. plazo < 30 días rechazado; otros eventos siguen exigiendo admin (2/2)
+OK    14. pg_cron diario; funciones security definer con search_path vacío
+### admin_productos_rls (8/8)
+OK    1. anon no puede insertar productos
+OK    2. anon no ve borradores
+OK    3. usuario sin rol admin no puede insertar
+OK    4. usuario sin rol admin: no ve el borrador ni lo edita (0 filas)
+OK    5. admin ve borradores
+OK    6. admin crea un producto como borrador
+OK    7. admin con updated_at viejo: no guarda (0 filas)
+OK    8. admin edita y publica con el updated_at actual
 ### 0003 (28/28)
 OK    1. crear_pedido descuenta stock y calcula el total con el precio de la base
 OK    2. sin stock: error sin_stock y no cambia nada (todo o nada)
@@ -447,12 +422,199 @@ OK    23. corregir guía de un enviado: corregida y con evento (corregida)
 OK    24. corregir con los mismos datos: sin_cambios y sin evento
 OK    25. corregir guía: no_existe
 OK    26. eventos sin datos personales
+### 0009 (15/15)
+OK    1. sin sesión y service_role: sin permiso de ejecutar y nada cambia (12/12)
+OK    2. usuario sin rol admin: no_autorizado y nada cambia
+OK    3. motivo de menos de 3 caracteres: datos_invalidos
+OK    4. pedido sin pagar: no_pagado (no_pagado)
+OK    5. pedido enviado: ya_enviado (ya_enviado)
+OK    6. pedido inexistente: no_existe
+OK    7. pagado: cancelado, motivo guardado y stock exacto (+2 Pikachu, +3 Lugia)
+OK    8. cancelar otra vez: ya_cancelado y el stock no sube de nuevo
+OK    9. evento pedido_cancelado con detalle fijo y sin datos personales (1)
+OK    10. pedido cancelado: no se reclama el correo de pago
+OK    11. bloqueo: pedido primero, productos en orden por id; security definer
+OK    12. contador por_enviar exige mp_estado approved (2)
+OK    13. correo en proceso: solo con processing guardado, una sola vez
+OK    14. pago aprobado: no se reclama el correo en proceso
+OK    15. correo en proceso: solo service_role (3/3)
+### 0010 (9/9)
+OK    1. 3 permitidas, la 4a rechazada con segundos para reintentar (5 s)
+OK    2. otra clave (otra IP) sigue permitida
+OK    3. otra cubeta de la misma IP sigue permitida
+OK    4. en la ventana siguiente vuelve a permitir
+OK    5. clave que no es HMAC, cubeta rara o ventana enorme: datos_invalidos (3/3)
+OK    6. permisos: solo service_role ejecuta; nadie lee la tabla (4/4)
+OK    7. la tabla rechaza una IP en claro (solo HMAC de 64 hex)
+OK    8. pg_cron: limpieza cada hora de filas de más de 1 día
+OK    9. service_role sin permisos sobre public.admins
 ```
 
-0011 (15) y 0012 (8): **sin correr**, porque sus migraciones no están
-aplicadas.
+## Resultados de las pruebas SQL en la BASE LOCAL creada desde cero (0001–0013), línea por línea: 148/148
 
-## Resultados de las pruebas locales, línea por línea (312/312 OK)
+```
+===== 0003_pedidos_prueba.sql
+OK    1. crear_pedido descuenta stock y calcula el total con el precio de la base
+OK    2. sin stock: error sin_stock y no cambia nada (todo o nada)
+OK    3a. un precio inventado en la entrada se ignora
+OK    3b. cantidad 11, cantidad 1.5, id falso, repetido, sin términos y CP inválido se rechazan (6/6)
+OK    3c. cancelar_pedido_pendiente devuelve el stock
+OK    4. monto distinto: no marca pagado (monto_distinto)
+OK    5. otra moneda: no marca pagado (monto_distinto)
+OK    6. pago rechazado: no marca pagado (no_aprobado)
+OK    7. pago aprobado, MXN y monto exacto: pagado (pagado)
+OK    8. aviso repetido: idempotente (ya_pagado)
+OK    9. segundo pago del mismo pedido: a revisión (pago_duplicado)
+OK    10. tercer pedido sin pagar con el mismo correo o teléfono: limite_pendientes
+OK    11. liberar_pedidos_vencidos cancela y devuelve stock (1 liberado/s)
+OK    12. pago después de vencer: reaparta stock y marca pagado (pagado_tras_vencer)
+OK    14a. [0004] orden con id alfanumérico: registrada y pagada (pagado)
+OK    14b. [0004] registrar_orden: una sola vez y solo ids válidos
+OK    14c. [0004] orden distinta a la registrada: no confirma nada (orden_distinta)
+OK    14d. [0004] reembolso: a revisión sin cambiar el estado (pago_revertido)
+OK    14e. [0004] reembolso repetido: idempotente (pago_revertido)
+OK    14f. [0004] reembolso parcial y contracargo: a revisión con el estado nuevo
+OK    14g. [0004] aprobado sin moneda: no marca pagado, a revisión (monto_distinto)
+OK    14h. [0004] reembolso de un cobro que no confirmó el pedido: no lo marca revertido (no_aprobado)
+OK    13a. anon no puede ejecutar crear_pedido
+OK    13b. anon no puede leer pedidos
+OK    13c. usuario sin ser admin ve 0 pedidos
+OK    13d. service_role no puede insertar directo en pedidos
+OK    13e. service_role no puede cambiar el stock directo
+OK    13f. service_role puede ejecutar funciones y leer pedidos
+===== 0005_prueba.sql
+OK    1. enlaces https de Mercado Pago aceptados (5/5)
+OK    2. enlaces falsos rechazados, incluidos mercadopago.com@evil.com, evilmercadopago.com, http://, .com.ru y .com.xx (16/16 + null)
+OK    3. registrar_orden rechaza los 5 enlaces falsos y no guarda nada (5/5)
+OK    4. registrar_orden guarda la orden y el enlace de pago
+OK    5. registrar_orden no se puede repetir
+OK    6. el CHECK de la tabla rechaza un enlace falso escrito directo
+OK    7. solo existe registrar_orden(pedido, orden, enlace)
+OK    8. cancelado y pagado después, con stock: pagado y piezas apartadas de nuevo (pagado_tras_vencer)
+OK    9. cancelado y pagado después, sin stock: a revisión, sin marcar pagado (pagado_sin_stock)
+OK    10. registrar_orden no toca un pedido cancelado
+OK    11. correo de un pedido sin pagar: no se reclama
+OK    12. pedido pagado: el correo se reclama una sola vez
+OK    13. si el envío falla, se libera y se puede reintentar
+OK    14. correo enviado: marcado y nunca se vuelve a enviar
+OK    15. un reclamo colgado más de 10 minutos se puede retomar
+OK    16. el CHECK impide marcar enviado el correo de un pedido sin pagar
+OK    17. permisos: anon/authenticated sin acceso; service_role solo por funciones (6/6)
+===== 0006_prueba.sql
+OK    1. libera los 2 pedidos vencidos pendientes (2)
+OK    2. A y B quedan cancelados
+OK    3. stock devuelto y sumado por producto (Pikachu y Lugia)
+OK    4. no toca pedidos pagados ni sin vencer
+OK    5. sin vencidos: 0 y nada cambia (0)
+OK    6. productos bloqueados juntos en orden por id; security definer y search_path vacío
+OK    7. pg_cron: una tarea activa cada 5 minutos
+OK    8. permisos: anon/authenticated no; service_role sí (3/3)
+OK    9. liberado por vencimiento = cancelado a mano (estado, cancelado_en, stock)
+===== 0007_prueba.sql
+OK    1. pedido pagado sin revisión: se reclama una sola vez
+OK    2. pedido enviado: no se puede reclamar el correo
+OK    3. pedido pagado en revisión: no se puede reclamar el correo
+OK    4. pedido sin pagar: no se puede reclamar el correo
+OK    5. reclamo colgado se retoma; ya enviado no se vuelve a reclamar
+OK    6. permisos: anon/authenticated no; service_role sí (3/3)
+===== 0008_prueba.sql
+OK    1. anon (sin sesión) y service_role no ejecutan funciones del panel (4/4)
+OK    2. usuario sin rol admin: no_autorizado en las 4 funciones y nada cambia (4/4)
+OK    3. usuario sin rol admin no ve eventos
+OK    20. Storage: sin rol admin y sin sesión no suben ni listan (4/4)
+OK    4. guía o paquetería inválidas: datos_invalidos y nada cambia (3/3)
+OK    5. pedido sin pagar: no_pagado (no_pagado)
+OK    6. pedido en revisión: en_revision (en_revision)
+OK    7. pedido inexistente: no_existe
+OK    8. pagado: enviado con paquetería, guía y fecha (enviado)
+OK    9. repetir: ya_enviado y la guía no cambia
+OK    10. resolver revisión: exige nota; guarda quién, cuándo y nota (resuelto)
+OK    11. resolver otra vez: sin_revision
+OK    12. eventos registrados y visibles para el admin (2/2)
+OK    13. admin no escribe directo en pedidos ni en eventos (2/2)
+OK    14. admin_contadores para el admin
+OK    15. correo de envío: solo enviados, una vez, solo service_role (5/5)
+OK    16. Storage: bucket productos (5 MB, sin SVG) y 4 políticas solo admin
+OK    17. reembolsado y resuelto: no se envía (pago_no_aprobado)
+OK    18. reembolso repetido no reabre la revisión; un contracargo nuevo sí
+OK    19. correo de pago: no se reclama con pago revertido aunque esté resuelto
+OK    21. Storage: el admin sube y lista (2/2)
+OK    22. corregir guía: datos_invalidos y no_enviado (no_enviado)
+OK    23. corregir guía de un enviado: corregida y con evento (corregida)
+OK    24. corregir con los mismos datos: sin_cambios y sin evento
+OK    25. corregir guía: no_existe
+OK    26. eventos sin datos personales
+===== 0009_prueba.sql
+OK    1. sin sesión y service_role: sin permiso de ejecutar y nada cambia (12/12)
+OK    2. usuario sin rol admin: no_autorizado y nada cambia
+OK    3. motivo de menos de 3 caracteres: datos_invalidos
+OK    4. pedido sin pagar: no_pagado (no_pagado)
+OK    5. pedido enviado: ya_enviado (ya_enviado)
+OK    6. pedido inexistente: no_existe
+OK    7. pagado: cancelado, motivo guardado y stock exacto (+2 Pikachu, +3 Lugia)
+OK    8. cancelar otra vez: ya_cancelado y el stock no sube de nuevo
+OK    9. evento pedido_cancelado con detalle fijo y sin datos personales (1)
+OK    10. pedido cancelado: no se reclama el correo de pago
+OK    11. bloqueo: pedido primero, productos en orden por id; security definer
+OK    12. contador por_enviar exige mp_estado approved (0)
+OK    13. correo en proceso: solo con processing guardado, una sola vez
+OK    14. pago aprobado: no se reclama el correo en proceso
+OK    15. correo en proceso: solo service_role (3/3)
+===== 0010_prueba.sql
+OK    1. 3 permitidas, la 4a rechazada con segundos para reintentar (422 s)
+OK    2. otra clave (otra IP) sigue permitida
+OK    3. otra cubeta de la misma IP sigue permitida
+OK    4. en la ventana siguiente vuelve a permitir
+OK    5. clave que no es HMAC, cubeta rara o ventana enorme: datos_invalidos (3/3)
+OK    6. permisos: solo service_role ejecuta; nadie lee la tabla (4/4)
+OK    7. la tabla rechaza una IP en claro (solo HMAC de 64 hex)
+OK    8. pg_cron: limpieza cada hora de filas de más de 1 día
+OK    9. service_role sin permisos sobre public.admins
+===== 0011_prueba.sql
+OK    1. anonimizar_pedido: solo authenticated (3/3)
+OK    2. depuración, núcleo y ajustes: sin acceso desde la API (3/3)
+OK    3. usuario sin rol admin: no_autorizado y nada cambia
+OK    4. pendiente y pagado sin enviar: no_permitido y datos intactos (no_permitido/no_permitido)
+OK    5. pedido en revisión: en_revision (en_revision)
+OK    6. pedido inexistente: no_existe
+OK    6b. recién enviado o cancelado con orden de MP reciente: muy_reciente (muy_reciente/muy_reciente)
+OK    7. enviado: datos personales borrados; montos, productos, paquetería y estado intactos
+OK    8. anonimizar otra vez: ya_anonimizado y un solo evento
+OK    9. evento datos_anonimizados del admin, sin datos personales
+OK    10. cancelado: anonimizado, también el motivo escrito
+OK    11. plazo vacío (pendiente): la depuración no toca nada
+OK    12. plazo 365 días: solo el pedido cerrado y viejo (1), evento sin admin
+OK    13. plazo < 30 días rechazado; otros eventos siguen exigiendo admin (2/2)
+OK    14. pg_cron diario; funciones security definer con search_path vacío
+===== 0012_prueba.sql
+OK    1. rls_auto_enable no existe en este proyecto (nada que quitar)
+OK    2. sin disparador ensure_rls en este proyecto (nada que revisar)
+OK    3. una política de lectura para anon y una para authenticated (1/1)
+OK    4. authenticated: activa o (select is_admin()); anon: activa
+OK    5. anon: 0 inactivos y ve los 3 activos
+OK    6. anon no ve el borrador ni buscándolo por id
+OK    7. usuario sin rol admin: 0 inactivos, 3 activos
+OK    8. admin: ve todos, también el borrador (4)
+===== 0013_prueba.sql
+OK    1. secuencias sin permisos para anon, authenticated ni service_role (0 con permiso)
+OK    2. es_url_checkout_mp sin API; is_admin solo authenticated
+OK    3. funciones de disparador sin permiso de ejecutar para la API
+OK    4. el admin edita un producto y el disparador actualiza updated_at
+OK    5. crear_pedido como service_role: número e items con sus secuencias
+OK    6. evento del panel con su secuencia (admin_marcar_enviado)
+OK    7. tablas y secuencias nuevas cerradas; funciones nuevas sin permisos directos para la API
+===== admin_productos_rls_prueba.sql
+OK    1. anon no puede insertar productos
+OK    2. anon no ve borradores
+OK    3. usuario sin rol admin no puede insertar
+OK    4. usuario sin rol admin: no ve el borrador ni lo edita (0 filas)
+OK    5. admin ve borradores
+OK    6. admin crea un producto como borrador
+OK    7. admin con updated_at viejo: no guarda (0 filas)
+OK    8. admin edita y publica con el updated_at actual
+```
+
+## Resultados de las pruebas locales, línea por línea: 314/314
 
 ```
 ### pruebas/admin/prueba-etapa-b.ts
@@ -525,7 +687,7 @@ OK    cancelar pagado con respuesta no_pagado: mensaje de error
 OK    cancelar pagado con respuesta no_existe: mensaje de error
 OK    cancelar pagado con respuesta error: mensaje de error
 OK    correo de envío: paquetería y guía escapadas
-OK    correo de envío: sin correo, teléfono ni dirección
+OK    correo de envío: sin correo, teléfono ni dirección (solo el contacto de la tienda)
 OK    correo de envío: sin enlace a la página de pago
 OK    correo de envío fallido: se libera (se puede reintentar), no se marca
 [correo/envio] pedido=bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb resultado=enviado
@@ -674,11 +836,13 @@ OK    carrito guardado con el nombre anterior: se mueve a la clave neutral y se 
 OK    carrito del primer nombre (Holo): también se migra
 OK    si ya hay carrito en la clave neutral, manda ese
 OK    sin carrito: null
-OK    todos los datos del negocio siguen pendientes (15)
-OK    correo con datos pendientes: no muestra [PENDIENTE] ni contacto
-OK    al llenar correo y WhatsApp en negocio.ts, los correos los muestran
+OK    razón social y correo llenos, RFC null (no se publica); 12 datos siguen pendientes
+OK    negocio.ts sin CURP, RFC ni domicilio fiscal escritos
+OK    correos: muestran el correo de contacto, nunca [PENDIENTE] ni el WhatsApp pendiente
+OK    pie: correo de contacto y sin WhatsApp mientras siga pendiente
+OK    al llenar el WhatsApp en negocio.ts, los correos lo muestran
 OK    y el pie de página también
-OK    datosPendientes ya no los cuenta
+OK    datosPendientes ya no lo cuenta
 ### pruebas/pagos/prueba-cancelar.ts
 OK    200: cancela aquí
 OK    404: cancela aquí
@@ -742,7 +906,7 @@ OK    dice que no se prepara hasta acreditarse y que no pague otra vez
 OK    explica qué pasa si se acredita después de vencer (reapartar o reembolsar)
 OK    NO promete que las piezas están apartadas
 OK    enlace al estado del pedido
-OK    sin correo, teléfono ni dirección
+OK    sin correo, teléfono ni dirección (solo el contacto de la tienda)
 OK    se manda una sola vez (reclamo) con llave pedido-proceso-<id>
 OK    orden processing → correo en proceso
 OK    status_detail in_process → correo en proceso
@@ -787,51 +951,36 @@ OK    estado guardado: in_process / processing / approved según la orden
 OK    cancelar con orden fallida (409 de MP): cuenta como éxito y cancela aquí
 ```
 
-**Además:**
-- `npm run build` pasa con el aviso de 27 pendientes.
-- Con `next start` en el puerto 3100:
-  - responden **200**: `/`, `/catalogo`, `/terminos`, `/privacidad`,
-    `/envios-y-devoluciones`, `/preguntas-frecuentes`, `/checkout`,
-    `robots.txt` y `sitemap.xml`;
-  - `/catalogo/no-existe` responde **404**;
-  - `POST /admin/fotos/subir` sin sesión responde 307 a `/login`.
-
 ## Lo que te toca
 
 TE TOCA A TI:
-1. **Reinicia tu servidor de desarrollo.** El que está corriendo no ve la
-   ruta movida de /privacidad y responde 404. En su Terminal, Control + C y
-   luego:
+1. **Decide sobre la 0013:**
+   - aplicarla en desarrollo (yo corro sus 7 pruebas y luego
+     `verificar-permisos.sql`);
+   - o dejarla solo para un proyecto que se cree con la exposición
+     automática encendida.
+
+   Para revisarla:
    ```
-   npm run dev
+   open supabase/migrations/0013_permisos_explicitos.sql pruebas/verificar-permisos.sql
    ```
-2. **Revisa la 0011 y la 0012.** Si me das el visto bueno, las aplico en
-   desarrollo, corro sus pruebas (15 y 8) y luego todas las anteriores:
-   ```
-   open supabase/migrations/0011_anonimizar_pedidos.sql supabase/migrations/0012_permisos_y_politicas.sql
-   ```
-3. **Prueba en tu navegador** (`npm run dev`, con la consola abierta):
-   - **Panel:** busca un producto, prueba el filtro "Pocas piezas" y
-     **duplica** un producto. La copia debe abrirse como borrador, sin fotos.
-   - **Fotos:** sube una foto (va por la ruta nueva) y prueba "Quitar".
-   - **Páginas nuevas:** /envios-y-devoluciones y /preguntas-frecuentes, con
-     los datos de Javi en amarillo como `[PENDIENTE]`.
-   - **Carrito:** que conserve lo que tenía. Migra solo desde la clave
-     anterior.
-4. **Celular:** sigue `docs/probar-en-celular.md`, solo en tu Wi-Fi de casa,
-   y ciérralo al terminar.
-5. **Pídele a Javi los datos de `src/config/negocio.ts`** (te lo dejé como
-   lista en el archivo). Con ellos lo lleno en 5 minutos y
-   `npm run prelanzamiento` debe bajar a solo los pendientes legales.
-6. **Pásale al abogado:**
-   - el plazo de conservación (va en `negocio.ts` y en la 0011);
-   - los `[PENDIENTE]` legales de /terminos y /privacidad;
-   - si hace falta un aviso de cookies (por lo que revisé, no).
-7. **Compara el esquema** (opcional, cuando crees un proyecto temporal o el
-   de producción): corre `pruebas/comparar-esquema.sql` en los dos y
-   compara la fila `TOTAL`.
-8. **Decide:**
-   - si declaro `jiti` en devDependencies (cambia el lockfile);
-   - si quieres el botón "Anonimizar datos" en el panel después de aplicar
-     la 0011;
-   - si avanzamos con el CSV (`docs/importar-productos.md`).
+2. **Envío gratis:** el monto (que lo dé Javi) y si lo quieres en el código o
+   en una tabla de ajustes. Con eso escribo la 0014, sin aplicar, y los
+   cambios de código y textos.
+3. **¿`pokemart.com.mx` es el dominio de la tienda?** Si sí, lo pongo en
+   `src/config/marca.ts`.
+4. **Pásale a la persona abogada:**
+   - el borrador de devoluciones (/terminos sección 8 y
+     /envios-y-devoluciones);
+   - los `[PENDIENTE]` legales;
+   - el plazo de conservación.
+5. **Revisa en tu navegador** (`npm run dev`): /terminos,
+   /envios-y-devoluciones, /privacidad y el pie, con el nombre de Javi, el
+   correo de contacto y el recuadro amarillo del borrador.
+6. **Espacio en disco** (opcional): las imágenes de Supabase ocupan unos
+   3.66 GB. Si no vas a volver a probar en local, bórralas desde Docker
+   Desktop (las que empiezan con `public.ecr.aws/supabase/`) y cierra Docker
+   Desktop. La carpeta `~/pokemart-local-test` se puede borrar o conservar
+   para la próxima prueba.
+7. **`npm audit fix`:** dime si lo corro. Las 2 alertas son solo de
+   herramientas de desarrollo.

@@ -14,8 +14,9 @@ Reglas de oro:
   pedidos de prueba. La base de producción empieza vacía.
 - **Antes de empezar:** todas las migraciones que vayas a correr deben estar
   revisadas, aplicadas y probadas en DESARROLLO (con sus scripts de pruebas).
-  Al 2026-12-17: 0001 a 0010 sí; **0011 y 0012 están escritas, sin aplicar**:
-  no las corras en producción hasta que pasen en desarrollo.
+  Al 2026-12-18: **0001 a 0012 sí** (además se probaron desde cero en una base
+  local). La **0013** (permisos explícitos) está escrita y probada solo en la
+  base local: córrela en producción solo si Fernando la aprueba (ver 1.1).
 
 ---
 
@@ -57,15 +58,18 @@ Reglas de oro:
    - activa **Leaked password protection** (protección de contraseñas
      filtradas);
    - activa **MFA (TOTP)**.
-4. **Mismas opciones de proyecto que desarrollo** (las migraciones dependen
-   de ellas; ver "Migraciones desde cero" en CLAUDE.md):
-   - la opción que **activa RLS sola en las tablas nuevas** (crea la función
-     `rls_auto_enable` y el disparador `ensure_rls`);
-   - la opción de la API que **NO expone automáticamente** las tablas y
-     funciones nuevas (en desarrollo, las tablas nuevas no reciben permisos
-     de lectura ni escritura para la API y las funciones nuevas no se pueden
-     ejecutar sin un `grant`).
-   Si dudas, al final del paso 1.1 la comparación con desarrollo lo dirá.
+4. **Al crear el proyecto, las mismas opciones que desarrollo** (la prueba
+   desde cero del 2026-12-17/18 mostró que los permisos dependen de ellas):
+   - **APAGADA** la opción de la API que expone automáticamente las tablas y
+     funciones nuevas. Con ella encendida, una base nueva da a la API
+     permisos sobre las secuencias de pedidos y deja `es_url_checkout_mp` e
+     `is_admin` ejecutables por `service_role`; en desarrollo no.
+   - Encendida la opción que **activa RLS sola en las tablas nuevas** (crea
+     `rls_auto_enable` y `ensure_rls`). No es indispensable: todas las
+     migraciones activan RLS a mano.
+   Si no encuentras la opción, o quedó encendida, la **0013** corrige esos
+   permisos (1.1). Al final, `pruebas/verificar-permisos.sql` debe dar
+   **0 FALLA**.
 
 ### 1.1 Correr las migraciones 0001 a 0010 (y 0011, 0012 cuando estén aprobadas), EN ORDEN
 
@@ -85,8 +89,9 @@ siguiente. Si alguna da error, **detente** y no sigas.
 | 0008 | `0008_admin_pedidos_fotos.sql` | `select id, public, file_size_limit from storage.buckets;` y `select count(*) from pg_policies where schemaname='storage' and policyname like 'productos_fotos_%';` | bucket `productos`, `true`, `5242880`; y `4` |
 | 0009 | `0009_cancelar_pagado_y_contador.sql` | `select to_regprocedure('public.admin_cancelar_pedido_pagado(uuid,text)'), to_regprocedure('public.reclamar_correo_proceso(uuid)');` | dos valores no vacíos |
 | 0010 | `0010_limite_por_ip.sql` | `select jobname from cron.job where jobname = 'limpiar-limites-peticiones';` y `select to_regclass('public.limites_peticiones');` | una fila; no vacío |
-| 0011 | `0011_anonimizar_pedidos.sql` (**solo cuando esté aprobada y probada en desarrollo**) | `select plazo_conservacion_dias from public.ajustes_privacidad;` y `select jobname from cron.job where jobname = 'depurar-pedidos-antiguos';` | `null` (hasta que el abogado dé el plazo); una fila |
-| 0012 | `0012_permisos_y_politicas.sql` (**ídem**) | `select policyname, roles from pg_policies where tablename = 'productos' and cmd = 'SELECT';` | `productos_lectura_anon {anon}` y `productos_lectura_autenticado {authenticated}` |
+| 0011 | `0011_anonimizar_pedidos.sql` | `select plazo_conservacion_dias from public.ajustes_privacidad;` y `select jobname from cron.job where jobname = 'depurar-pedidos-antiguos';` | `null` (hasta que el abogado dé el plazo); una fila |
+| 0012 | `0012_permisos_y_politicas.sql` | `select policyname, roles from pg_policies where tablename = 'productos' and cmd = 'SELECT';` | `productos_lectura_anon {anon}` y `productos_lectura_autenticado {authenticated}` |
+| 0013 | `0013_permisos_explicitos.sql` (**solo si Fernando la aprueba**; necesaria si el proyecto se creó con la exposición automática encendida) | `pruebas/verificar-permisos.sql` | `RESUMEN: 0 FALLA` |
 
 Al final:
 - `select tablename, rowsecurity from pg_tables where schemaname = 'public';`
@@ -95,6 +100,11 @@ Al final:
   RLS).
 - **NO corras** los scripts de `supabase/pruebas/` en producción (usan
   productos de ejemplo). Se corren solo en desarrollo.
+- **Verifica los permisos:** corre `pruebas/verificar-permisos.sql` (solo
+  lee). La última fila debe decir **`RESUMEN: 0 FALLA`**. Cada FALLA dice qué
+  permiso sobra o falta. Un AVISO de `productos_actualizar_updated_at` (función
+  de disparador) no es un riesgo. Vuelve a correrlo después de CADA migración
+  futura.
 - **Compara el esquema con desarrollo:** corre `pruebas/comparar-esquema.sql`
   (solo lee) en producción y en desarrollo, y compara la última fila
   (`TOTAL`). Si es distinta, guarda las dos salidas y compáralas
@@ -436,4 +446,50 @@ where requiere_revision order by actualizado_en;
 Además, en **Advisors → Security y Performance**, que no aparezcan avisos
 nuevos, y en **Reports**, el uso de la base y del almacenamiento contra el
 límite del plan.
+
+---
+
+## 10. Si un cliente pide borrar sus datos (anonimizar un pedido)
+
+Todavía no hay botón en el panel (decisión 2026-12-18). Se hace en Supabase →
+**SQL Editor**, con cuidado:
+
+- `anonimizar_pedido()` **no** funciona desde el SQL Editor, porque exige la
+  sesión de un admin.
+- `pedido_anonimizar_datos(<id>, null)` funciona, pero **se salta todas las
+  revisiones** (estado, revisión abierta y tiempo). Además deja el evento con
+  el texto "depuración automática por plazo". Por eso primero hay que
+  revisar el pedido.
+
+Pasos (reemplaza `1234` por el número del pedido):
+
+```sql
+-- 1. Revisa el pedido (no cambia nada).
+select numero, estado, requiere_revision, anonimizado_en, enviado_en, cancelado_en, mp_orden_id
+from public.pedidos where numero = 1234;
+```
+
+Solo sigue si se cumplen las cuatro condiciones:
+- `anonimizado_en` está vacío;
+- `requiere_revision` es `false`;
+- `estado` es `enviado` (con `enviado_en` de hace más de 1 día) o `cancelado`;
+- si es `cancelado` y tiene `mp_orden_id`, `cancelado_en` es de hace más de
+  30 días (un pago tardío lo volvería pagado y se necesitaría la dirección).
+
+```sql
+-- 2. Anonimiza ESE pedido (borra nombre, correo, teléfono, dirección y guía).
+--    Las mismas condiciones van en el WHERE: si no se cumplen, no hace nada.
+select public.pedido_anonimizar_datos(id, null) from public.pedidos
+where numero = 1234 and anonimizado_en is null and not requiere_revision
+  and ((estado = 'enviado' and enviado_en < now() - interval '1 day' and correo_envio_reclamado_en is null)
+    or (estado = 'cancelado' and (mp_orden_id is null or cancelado_en < now() - interval '30 days')));
+
+-- 3. Comprueba.
+select numero, nombre, email, anonimizado_en from public.pedidos where numero = 1234;
+```
+
+Si el cliente tiene **varios pedidos**, repite los pasos con cada uno.
+Recuerda que **Mercado Pago y Resend** guardan sus propias copias del correo:
+la solicitud a ellos se hace aparte. Si las solicitudes se vuelven
+frecuentes (lo dirá el abogado), se agrega el botón al panel.
 

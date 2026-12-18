@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { DatoNegocio, DocumentoLegal, Pendiente } from "@/components/legal";
+import { PoliticaDevoluciones } from "@/components/politica-devoluciones";
 import { MARCA, textoIndependienteLegal } from "@/config/marca";
 import { NEGOCIO } from "@/config/negocio";
 import { formatoMXN } from "@/lib/dinero";
@@ -134,15 +135,10 @@ export default function TerminosPage() {
       </ul>
 
       <h2>8. Cambios, devoluciones y reembolsos</h2>
+      <PoliticaDevoluciones />
       <p>
-        Tienes <DatoNegocio dato={NEGOCIO.diasParaReportarProblema}>{(d) => `${d} días naturales`}</DatoNegocio>{" "}
-        desde que recibes tu pedido para reportar un problema. Aceptamos devoluciones en estos casos:{" "}
-        <DatoNegocio dato={NEGOCIO.casosDevolucion}>{(c) => c.join("; ")}</DatoNegocio>.{" "}
-        <DatoNegocio dato={NEGOCIO.condicionesDevolucion} /> Detalles en{" "}
+        Los reembolsos se hacen por el mismo medio de pago, a través de Mercado Pago. Más detalles en{" "}
         <Link href="/envios-y-devoluciones">Envíos y devoluciones</Link>.
-      </p>
-      <p>
-        Los reembolsos se hacen por el mismo medio de pago, a través de Mercado Pago.
       </p>
 
       <h2>9. Tus datos</h2>

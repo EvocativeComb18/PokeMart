@@ -4,6 +4,7 @@
 // (escapado, sin datos personales, reclamo) y reglas de URLs de fotos.
 // Uso: node pruebas/correr.cjs pruebas/admin/prueba-etapa-b.ts
 
+import { NEGOCIO } from "@/config/negocio";
 import { cancelarPagadoCon, corregirGuiaCon, marcarEnviadoCon, reenviarCorreoEnvioCon, resolverRevisionCon, type DependenciasPedido } from "@/lib/admin/acciones-pedido";
 import { detectarTipoImagen, quitarFotoCon, subirFotoCon, type DependenciasFotos } from "@/lib/admin/fotos-producto";
 import { armarCorreoEnvio, enviarCorreoEnvio, type DependenciasCorreoEnvio } from "@/lib/correo/aviso-envio";
@@ -260,7 +261,9 @@ async function main() {
   // ── Correo de envío ───────────────────────────────────────────────────
   const c = armarCorreoEnvio({ id: PID, numero: 12, paqueteria: "DHL <b>&</b>", guia: '"><img src=x>' }, "https://tienda.example", false);
   ok(c.html.includes("DHL &lt;b&gt;&amp;&lt;/b&gt;") && c.html.includes("&quot;&gt;&lt;img src=x&gt;") && !c.html.includes("<img"), "correo de envío: paquetería y guía escapadas");
-  ok(!/@|tel[eé]fono|calle|colonia/i.test(c.html + c.texto), "correo de envío: sin correo, teléfono ni dirección");
+  // El único correo permitido es el de contacto de la TIENDA (pie del correo).
+  const sinContactoTienda = (c.html + c.texto).replaceAll(String(NEGOCIO.correoContacto), "");
+  ok(!/@|tel[eé]fono|calle|colonia/i.test(sinContactoTienda), "correo de envío: sin correo, teléfono ni dirección (solo el contacto de la tienda)");
   ok(!/checkout\/resultado|<a /.test(c.html + c.texto), "correo de envío: sin enlace a la página de pago");
   {
     const l2: string[] = [];

@@ -4,7 +4,7 @@
 //
 // Cómo llenarlo cuando Javi mande la información (unos 5 minutos):
 //   cambia  pendiente("…")  por el dato real. Ejemplo:
-//     correoContacto: pendiente("correo de contacto"),
+//     correoContacto: "contacto@pokemart.com.mx",
 //   pasa a
 //     correoContacto: "hola@mitienda.mx",
 //   Después corre:  node pruebas/correr.cjs pruebas/prelanzamiento.ts
@@ -74,10 +74,11 @@ export type Negocio = {
 };
 
 export const NEGOCIO: Negocio = {
-  razonSocial: pendiente("nombre completo de la persona o razón social"),
-  rfc: pendiente("RFC (solo si emite factura)"),
+  razonSocial: "Javier Zorrilla Barroeta",
+  // null por ahora: el RFC no se publica en el sitio (decisión 2026-12-18).
+  rfc: null,
   domicilioContacto: pendiente("domicilio para recibir notificaciones"),
-  correoContacto: pendiente("correo de contacto"),
+  correoContacto: "contacto@pokemart.com.mx",
   whatsapp: pendiente("WhatsApp de atención (10 dígitos) o null si no habrá"),
   horarioAtencion: pendiente("horario de atención"),
   diasParaReportarProblema: pendiente("días para reportar un problema con el pedido"),

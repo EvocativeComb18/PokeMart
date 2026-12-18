@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { DatoNegocio, DocumentoLegal } from "@/components/legal";
+import { PoliticaDevoluciones } from "@/components/politica-devoluciones";
 import { tituloPagina } from "@/config/marca";
 import { datosPendientes, NEGOCIO } from "@/config/negocio";
 import { correoConfigurado } from "@/lib/correo/resend";
@@ -70,19 +71,7 @@ export default function EnviosPage() {
       </p>
 
       <h2>Devoluciones</h2>
-      <p>Aceptamos devoluciones en estos casos:</p>
-      <DatoNegocio dato={NEGOCIO.casosDevolucion}>
-        {(casos) => (
-          <ul>
-            {casos.map((c) => (
-              <li key={c}>{c}</li>
-            ))}
-          </ul>
-        )}
-      </DatoNegocio>
-      <p>
-        <DatoNegocio dato={NEGOCIO.condicionesDevolucion} />
-      </p>
+      <PoliticaDevoluciones />
       <p>
         Los reembolsos se hacen por el mismo medio de pago, a través de Mercado Pago. Lo que no
         aparezca aquí se rige por los <Link href="/terminos">Términos y condiciones</Link>.

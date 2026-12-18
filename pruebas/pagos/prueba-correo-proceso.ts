@@ -3,6 +3,7 @@
 // Pago antes de ofrecer o abrir "Completar pago".
 // Uso: node pruebas/correr.cjs pruebas/pagos/prueba-correo-proceso.ts
 
+import { NEGOCIO } from "@/config/negocio";
 import { armarCorreoProceso, enviarCorreoProceso, type DependenciasCorreoProceso } from "@/lib/correo/pago-en-proceso";
 import { procesarOrden, type DependenciasOrden } from "@/lib/mercadopago/procesar-orden";
 import { obtenerPendienteVerificado } from "@/lib/pedidos/verificar-pendiente";
@@ -23,7 +24,9 @@ async function main() {
   ok(/volver a apartar tus piezas; si ya no hay, revisaremos tu caso y te devolveremos el pago/.test(c.texto), "explica qué pasa si se acredita después de vencer (reapartar o reembolsar)");
   ok(!/est[aá]n apartadas|quedan apartadas|apartadas para ti/i.test(c.texto + c.html), "NO promete que las piezas están apartadas");
   ok(c.texto.includes(`https://tienda.example/checkout/resultado?pedido=${PID}`) && c.html.includes(`checkout/resultado?pedido=${PID}`), "enlace al estado del pedido");
-  ok(!/@|tel[eé]fono|calle|colonia|direcci[oó]n de env/i.test(c.texto + c.html), "sin correo, teléfono ni dirección");
+  // El único correo permitido es el de contacto de la TIENDA (pie del correo).
+  ok(!/@|tel[eé]fono|calle|colonia|direcci[oó]n de env/i.test((c.texto + c.html).replaceAll(String(NEGOCIO.correoContacto), "")),
+    "sin correo, teléfono ni dirección (solo el contacto de la tienda)");
 
   // ── Una sola vez ──────────────────────────────────────────────────────
   const log: string[] = [];
