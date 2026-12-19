@@ -59,7 +59,7 @@ begin
   r := r || case when v_n = 0 then 'OK   ' else 'FALLA' end || ' 2. anon no ve borradores' || E'\n';
 
   -- Usuario con sesión que NO es admin.
-  perform set_config('request.jwt.claims', json_build_object('sub', v_otro, 'role', 'authenticated')::text, true);
+  perform set_config('request.jwt.claims', json_build_object('sub', v_otro, 'role', 'authenticated', 'aal', 'aal2')::text, true);
 
   -- 3. no admin: no inserta (RLS).
   begin
@@ -85,7 +85,7 @@ begin
          || ' 4. usuario sin rol admin: no ve el borrador ni lo edita (' || v_n || ' filas)' || E'\n';
 
   -- Ahora como ADMIN.
-  perform set_config('request.jwt.claims', json_build_object('sub', v_admin, 'role', 'authenticated')::text, true);
+  perform set_config('request.jwt.claims', json_build_object('sub', v_admin, 'role', 'authenticated', 'aal', 'aal2')::text, true);
 
   -- 5. admin: ve el borrador.
   perform set_config('role', 'authenticated', true);

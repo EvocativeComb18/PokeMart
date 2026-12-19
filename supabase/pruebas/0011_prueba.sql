@@ -82,7 +82,7 @@ begin
   r := r || case when v_n = 3 then 'OK   ' else 'FALLA' end || ' 2. depuración, núcleo y ajustes: sin acceso desde la API (' || v_n || '/3)' || E'\n';
 
   -- 3. Usuario con sesión que NO es admin: no_autorizado y nada cambia.
-  perform set_config('request.jwt.claims', json_build_object('sub', v_otro, 'role', 'authenticated')::text, true);
+  perform set_config('request.jwt.claims', json_build_object('sub', v_otro, 'role', 'authenticated', 'aal', 'aal2')::text, true);
   v_n := 0;
   begin
     perform set_config('role', 'authenticated', true);
@@ -96,7 +96,7 @@ begin
              then 'OK   ' else 'FALLA' end || ' 3. usuario sin rol admin: no_autorizado y nada cambia' || E'\n';
 
   -- ── Como admin ───────────────────────────────────────────────────────
-  perform set_config('request.jwt.claims', json_build_object('sub', v_admin, 'role', 'authenticated')::text, true);
+  perform set_config('request.jwt.claims', json_build_object('sub', v_admin, 'role', 'authenticated', 'aal', 'aal2')::text, true);
 
   -- 4. Pendiente de pago y pagado SIN enviar: no_permitido (todavía se necesitan los datos).
   perform set_config('role', 'authenticated', true);

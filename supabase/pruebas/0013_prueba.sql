@@ -65,7 +65,7 @@ begin
   update public.productos set updated_at = now() - interval '1 day' where id = v_pika;
   alter table public.productos enable trigger productos_updated_at;
   select updated_at into v_antes from public.productos where id = v_pika;
-  perform set_config('request.jwt.claims', json_build_object('sub', v_admin, 'role', 'authenticated')::text, true);
+  perform set_config('request.jwt.claims', json_build_object('sub', v_admin, 'role', 'authenticated', 'aal', 'aal2')::text, true);
   perform set_config('role', 'authenticated', true);
   update public.productos set descripcion = descripcion where id = v_pika;
   perform set_config('role', 'none', true);

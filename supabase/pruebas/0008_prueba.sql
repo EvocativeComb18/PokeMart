@@ -84,7 +84,7 @@ begin
   r := r || case when v_n = 4 then 'OK   ' else 'FALLA' end || ' 1. anon (sin sesión) y service_role no ejecutan funciones del panel (' || v_n || '/4)' || E'\n';
 
   -- 2. Usuario con sesión que NO es admin: 'no_autorizado' y nada cambia.
-  perform set_config('request.jwt.claims', json_build_object('sub', v_otro, 'role', 'authenticated')::text, true);
+  perform set_config('request.jwt.claims', json_build_object('sub', v_otro, 'role', 'authenticated', 'aal', 'aal2')::text, true);
   v_n := 0;
   begin
     perform set_config('role', 'authenticated', true);
@@ -156,7 +156,7 @@ begin
          || ' 20. Storage: sin rol admin y sin sesión no suben ni listan (' || v_n || '/4)' || E'\n';
 
   -- ── Como admin ───────────────────────────────────────────────────────
-  perform set_config('request.jwt.claims', json_build_object('sub', v_admin, 'role', 'authenticated')::text, true);
+  perform set_config('request.jwt.claims', json_build_object('sub', v_admin, 'role', 'authenticated', 'aal', 'aal2')::text, true);
 
   -- 4. DEBE FALLAR: guía o paquetería inválidas.
   v_n := 0;

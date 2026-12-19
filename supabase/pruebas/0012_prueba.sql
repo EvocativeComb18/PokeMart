@@ -89,7 +89,7 @@ begin
   r := r || case when v_n = 0 then 'OK   ' else 'FALLA' end || ' 6. anon no ve el borrador ni buscándolo por id' || E'\n';
 
   -- 7. Usuario con sesión que NO es admin: solo activos.
-  perform set_config('request.jwt.claims', json_build_object('sub', v_otro, 'role', 'authenticated')::text, true);
+  perform set_config('request.jwt.claims', json_build_object('sub', v_otro, 'role', 'authenticated', 'aal', 'aal2')::text, true);
   perform set_config('role', 'authenticated', true);
   select count(*) into v_n from public.productos where not activa;
   select count(*) into v_m from public.productos;
@@ -98,7 +98,7 @@ begin
              then 'OK   ' else 'FALLA' end || ' 7. usuario sin rol admin: 0 inactivos, ' || v_m || ' activos' || E'\n';
 
   -- 8. Admin: ve también los borradores.
-  perform set_config('request.jwt.claims', json_build_object('sub', v_admin, 'role', 'authenticated')::text, true);
+  perform set_config('request.jwt.claims', json_build_object('sub', v_admin, 'role', 'authenticated', 'aal', 'aal2')::text, true);
   perform set_config('role', 'authenticated', true);
   select count(*) into v_n from public.productos where id = v_borrador;
   select count(*) into v_m from public.productos;

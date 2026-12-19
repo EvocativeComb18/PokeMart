@@ -91,7 +91,7 @@ begin
              then 'OK   ' else 'FALLA' end || ' 1. sin sesión y service_role: sin permiso de ejecutar y nada cambia (' || v_n || '/12)' || E'\n';
 
   -- 2. Usuario con sesión que NO es admin: no_autorizado y nada cambia.
-  perform set_config('request.jwt.claims', json_build_object('sub', v_otro, 'role', 'authenticated')::text, true);
+  perform set_config('request.jwt.claims', json_build_object('sub', v_otro, 'role', 'authenticated', 'aal', 'aal2')::text, true);
   v_n := 0;
   begin
     perform set_config('role', 'authenticated', true);
@@ -105,7 +105,7 @@ begin
              then 'OK   ' else 'FALLA' end || ' 2. usuario sin rol admin: no_autorizado y nada cambia' || E'\n';
 
   -- ── Como admin ───────────────────────────────────────────────────────
-  perform set_config('request.jwt.claims', json_build_object('sub', v_admin, 'role', 'authenticated')::text, true);
+  perform set_config('request.jwt.claims', json_build_object('sub', v_admin, 'role', 'authenticated', 'aal', 'aal2')::text, true);
 
   -- 3. Motivo inválido: datos_invalidos.
   v_n := 0;

@@ -133,7 +133,34 @@ Al final:
    insert into public.admins (user_id) values ('UID-DE-JAVI');
    ```
 3. Verifica: `select count(*) from public.admins;` → `1`.
-4. Cuando el sitio esté arriba, Javi entra a `/login` y configura **MFA**.
+4. **Verificación en dos pasos (obligatoria en producción).** Cuando el
+   sitio esté arriba, Javi entra a `/login` con su contraseña y la tienda lo
+   manda a `/cuenta/seguridad`: escanea el QR con Google Authenticator,
+   1Password u otra app y escribe el código de 6 dígitos. **Hazlo tú con él
+   el mismo día que se publique** (así nadie más que sepa la contraseña
+   registra su propio teléfono antes). Recomendado: un segundo dispositivo de
+   respaldo (botón "Agregar dispositivo de respaldo"; máximo 2). Desde ahí,
+   cada inicio de sesión pide contraseña y código. Las **vistas previas** de
+   Vercel también lo exigen (son públicas).
+5. **Migración 0015** (`is_admin()` exige el código): aplícala **solo
+   después** del paso 4 y con tu visto bueno. Antes, revisa (solo lee):
+   ```sql
+   select a.user_id,
+          exists (select 1 from auth.mfa_factors f
+                   where f.user_id = a.user_id and f.factor_type = 'totp'
+                     and f.status = 'verified') as tiene_dispositivo
+     from public.admins a;
+   ```
+   Todas las filas deben decir `true`. Si aplicas la 0015 antes, el panel le
+   da 404 a Javi hasta que registre su dispositivo (no se pierde nada).
+   Después: `supabase/pruebas/0015_prueba.sql` (9 OK) y
+   `pruebas/verificar-permisos.sql` (0 FALLA).
+6. **Si Javi pierde su teléfono:** Supabase → **Authentication → Users** →
+   su usuario → sección de factores (MFA) → borra el dispositivo perdido.
+   Javi vuelve a entrar con su contraseña y registra el nuevo en
+   `/cuenta/seguridad`. Si tenía un dispositivo de respaldo, puede entrar con
+   ese mientras tanto. Si además sospechas que alguien sabe su contraseña,
+   cámbiala ahí mismo.
 
 ### 1.3 Storage
 

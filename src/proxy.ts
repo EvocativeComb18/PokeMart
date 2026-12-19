@@ -80,7 +80,9 @@ export async function proxy(request: NextRequest) {
       return response;
     }
   }
-  const isAdminRoute = pathname === "/admin" || pathname.startsWith("/admin/");
+  // /cuenta (verificación en dos pasos del panel) también exige sesión.
+  const isAdminRoute =
+    pathname === "/admin" || pathname.startsWith("/admin/") || pathname === "/cuenta" || pathname.startsWith("/cuenta/");
 
   // La subida de fotos es una API (la llama fetch): sin sesión responde 401
   // en JSON en vez de redirigir a /login. La ruta igual revisa origen y

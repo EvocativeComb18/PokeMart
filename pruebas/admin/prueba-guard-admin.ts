@@ -23,6 +23,8 @@ function cliente(o: { usuario?: { id: string; email?: string } | null; errorUser
         if (o.lanzaUser) throw new Error("red");
         return { data: { user: o.usuario ?? null }, error: o.errorUser ? { message: "x" } : null };
       },
+      // Sesión ya verificada con el código (las pruebas de MFA están en prueba-mfa.ts).
+      mfa: { getAuthenticatorAssuranceLevel: async () => ({ data: { currentLevel: "aal2", nextLevel: "aal2" }, error: null }) },
     },
     rpc: async () => {
       c.rpcLlamado++;
@@ -33,6 +35,7 @@ function cliente(o: { usuario?: { id: string; email?: string } | null; errorUser
   return c;
 }
 
+const SIN_EXIGIR = { exigirFactor: false };
 const ADMIN = { id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", email: "admin@example.com" };
 const ID = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
 
@@ -71,24 +74,24 @@ function deps(admin: typeof ADMIN | null) {
 async function main() {
   // ── comprobarAdmin ────────────────────────────────────────────────────
   let c = cliente({ usuario: null });
-  let r = await comprobarAdmin(c);
+  let r = await comprobarAdmin(c, SIN_EXIGIR);
   ok(r.estado === "sin_sesion" && c.rpcLlamado === 0, "sin sesión: sin_sesion (ni pregunta is_admin)");
   c = cliente({ errorUser: true, usuario: ADMIN });
-  ok((await comprobarAdmin(c)).estado === "sin_sesion", "token rechazado por Supabase Auth: sin_sesion");
+  ok((await comprobarAdmin(c, SIN_EXIGIR)).estado === "sin_sesion", "token rechazado por Supabase Auth: sin_sesion");
   c = cliente({ lanzaUser: true });
-  ok((await comprobarAdmin(c)).estado === "sin_sesion", "Supabase Auth no responde: sin_sesion");
+  ok((await comprobarAdmin(c, SIN_EXIGIR)).estado === "sin_sesion", "Supabase Auth no responde: sin_sesion");
   c = cliente({ usuario: { id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc" }, esAdmin: false });
-  ok((await comprobarAdmin(c)).estado === "no_admin", "con sesión sin rol admin: no_admin");
+  ok((await comprobarAdmin(c, SIN_EXIGIR)).estado === "no_admin", "con sesión sin rol admin: no_admin");
   for (const raro of ["true", 1, null, undefined, { ok: true }]) {
     c = cliente({ usuario: ADMIN, esAdmin: raro });
-    ok((await comprobarAdmin(c)).estado === "no_admin", `is_admin devuelve ${JSON.stringify(raro)}: no_admin`);
+    ok((await comprobarAdmin(c, SIN_EXIGIR)).estado === "no_admin", `is_admin devuelve ${JSON.stringify(raro)}: no_admin`);
   }
   c = cliente({ usuario: ADMIN, esAdmin: true, errorRpc: true });
-  ok((await comprobarAdmin(c)).estado === "no_admin", "is_admin con error: no_admin");
+  ok((await comprobarAdmin(c, SIN_EXIGIR)).estado === "no_admin", "is_admin con error: no_admin");
   c = cliente({ usuario: ADMIN, lanzaRpc: true });
-  ok((await comprobarAdmin(c)).estado === "no_admin", "is_admin no responde: no_admin");
+  ok((await comprobarAdmin(c, SIN_EXIGIR)).estado === "no_admin", "is_admin no responde: no_admin");
   c = cliente({ usuario: ADMIN, esAdmin: true });
-  r = await comprobarAdmin(c);
+  r = await comprobarAdmin(c, SIN_EXIGIR);
   ok(r.estado === "admin" && r.admin.id === ADMIN.id, "admin: admin");
 
   // ── guardarProductoCon: sin admin no toca nada ────────────────────────

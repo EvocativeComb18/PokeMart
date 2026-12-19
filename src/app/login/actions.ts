@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { limitar, mensajeLimite } from "@/lib/limite-ip";
 import { safeRedirectPath } from "@/lib/safe-redirect";
+import { tieneDispositivo } from "@/lib/admin/guard";
 
 export type LoginState = { error?: string };
 
@@ -25,11 +26,16 @@ export async function login(
   }
 
   const supabase = await createClient();
-  const { error } = await supabase.auth.signInWithPassword({ email, password });
+  const { data, error } = await supabase.auth.signInWithPassword({ email, password });
   if (error) {
     return { error: "Correo o contraseña incorrectos." };
   }
 
+  // Si la cuenta tiene verificación en dos pasos, primero el código. Los
+  // factores salen de la respuesta del servidor de Auth (no de la cookie).
+  // Si algo falla, se sigue a `next`: requireAdmin vuelve a revisarlo.
+  const pedirCodigo = !!data?.user && tieneDispositivo(data.user);
+  if (pedirCodigo) redirect(`/cuenta/codigo?next=${encodeURIComponent(next)}`);
   redirect(next);
 }
 

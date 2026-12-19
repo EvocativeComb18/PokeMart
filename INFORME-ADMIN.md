@@ -1,3 +1,57 @@
+# Informe: verificación en dos pasos del panel (MFA), 2026-12-18
+
+- **Rama:** `paso7-admin`. Tag nuevo `paso7-mfa` (el `paso7-final` no se movió).
+- Sin merge a main, sin producción, sin leer `.env.local`.
+- **Ninguna migración aplicada en desarrollo** (dev sigue hasta la 0012). La 0015 se probó solo en Docker.
+
+## Qué cambia para Javi
+
+1. Pone su correo y contraseña en `/login`, como siempre.
+2. **La primera vez en producción** la tienda lo manda a `/cuenta/seguridad`: escanea un QR con Google Authenticator (o 1Password) y escribe el código de 6 dígitos que le muestra la app. Puede registrar un segundo dispositivo de respaldo.
+3. **Desde entonces**, después de la contraseña aparece "Código de verificación": escribe los 6 dígitos de su app y entra al panel.
+4. Si pierde el teléfono: tú borras su dispositivo en Supabase (Authentication → Users) y él registra otro (PRODUCCION.md §1.2, paso 6).
+
+## Qué se hizo
+
+| Pieza | Detalle |
+|---|---|
+| Núcleo | `src/lib/admin/mfa.ts`: decide (`ok` / `requiere_codigo` / `requiere_registro` / `error`), revisa el código (6 dígitos, con espacios permitidos), registra y confirma dispositivos (máximo 2; el segundo solo con la sesión ya verificada). Mensajes fijos; nunca registra el código, la clave ni el error de Supabase. Límite por IP con la cubeta `login`. |
+| Guarda | `comprobarAdmin` revisa el nivel de la sesión **antes** de `is_admin()`. `requireAdmin` (páginas) redirige a `/cuenta/codigo` o `/cuenta/seguridad`; `verificarAdmin` (acciones y subida de fotos) responde "No autorizado". Si no se puede leer el nivel: no entra. |
+| Cuándo se exige | Con dispositivo registrado: **siempre** se pide el código. Sin dispositivo: obligatorio en Vercel (producción y vistas previas, que son públicas) o con `ADMIN_EXIGIR_MFA=1`; en tu Mac (`npm run dev`) se entra como antes. |
+| Páginas | `/cuenta/codigo` y `/cuenta/seguridad` (fuera de `/admin`, solo piden sesión). El login manda al código con `?next=` revisado. Enlace "Seguridad" en el menú del panel. Proxy: `/cuenta` sin sesión → `/login`. Robots: no se indexa. |
+| Base (0015) | `is_admin()` exige además `aal = 'aal2'` en el token. **Escrita y probada solo en Docker; NO aplicada en dev.** Aplicarla solo después de que Javi (y tú, si eres admin) registren su dispositivo; la migración avisa con WARNING si falta. |
+
+## Resultados
+
+- **Base local desde cero (0001–0015):** 167 pruebas SQL OK (0015: 9/9) y `verificar-permisos.sql` 0 FALLA, 0 AVISO.
+- **Pruebas locales:** 403 en 15 archivos (nuevo `prueba-mfa.ts`, 67). Lint, typecheck y build OK.
+- **`next start` local:** `/cuenta/seguridad`, `/cuenta/codigo` y `/admin` sin sesión → 307 a `/login`; prueba de humo 0 FALLA.
+- **Sin probar:** el flujo con Supabase real (QR, código, subir a aal2). Pasos abajo.
+
+## Revisión independiente
+
+Sin hallazgos altos: confirmó que todas las páginas de `/admin` usan `requireAdmin`, las 8 Server Actions y la subida de fotos usan `verificarAdmin`, `next` no permite redirigir a otro sitio, nadie puede confirmar el dispositivo de otra cuenta, y la 0015 no afecta pg_cron, el webhook ni los pagos.
+
+| Hallazgo | Qué hice |
+|---|---|
+| **Media:** "la cuenta tiene dispositivo" se leía de la cookie, que guarda una copia del usuario sin firma; editándola, alguien con la contraseña podía saltarse el código en local o en vistas previas (no en producción). | **Corregido:** ahora sale de los factores que devuelve `getUser()` (lo confirma el servidor de Auth), en la guarda, el login y la página del código. Pruebas nuevas con "cookie editada". |
+| **Media:** bucle entre `/cuenta/codigo` y `/cuenta/seguridad` con una sesión vieja en otro navegador. | **Corregido** con lo mismo. |
+| **Baja:** las vistas previas de Vercel no exigían MFA. | **Corregido:** se exige también con `VERCEL_ENV=preview`. |
+| **Baja:** con la 0015 en dev, un admin sin dispositivo veía 404. | **Corregido:** lo manda a registrar su dispositivo. |
+| **Baja:** el primer registro solo pide la contraseña (normal del alta inicial). | **Documentado:** registrar el dispositivo de Javi (y el tuyo) en cuanto se publique, antes de anunciar la tienda (PRODUCCION.md §1.2). |
+| **Baja:** después del código siempre se cae en `/admin` (no en la página pedida). | Sin cambio (solo comodidad). |
+| **Info:** la cubeta `login` se comparte entre contraseña y código; Supabase tiene además su propio límite. | Sin cambio. |
+
+## Cómo probarlo en desarrollo (tú)
+
+1. Reinicia `npm run dev` y entra a `/login` → panel → **Seguridad** → "Registrar mi teléfono" → escanea el QR → escribe el código → "Listo". (Si quieres ver exactamente lo que verá Javi en producción, agrega `ADMIN_EXIGIR_MFA=1` a tu `.env.local` antes de reiniciar: sin dispositivo te manda directo a esa pantalla.)
+2. Revisa que en la lista diga "Dispositivos registrados (1 de 2)".
+3. Cierra sesión y vuelve a entrar: después de la contraseña te pide el código.
+4. (Opcional) "Agregar dispositivo de respaldo".
+5. Cuando funcione, avísame y aplicamos la 0015 en dev (solo con tu confirmación).
+
+---
+
 # Informe: bloque final antes de producción (2026-12-18)
 
 - **Rama:** `paso7-admin`. Tag `paso7-final`, con push de la rama y del tag.
@@ -18,9 +72,9 @@ Informe anterior: `git show 0e9c3ad:INFORME-ADMIN.md`.
 | **b) Valores de desarrollo** | **Nada en `src/` ni en la configuración:** ni `localhost`/`127.0.0.1`, ni el ref del proyecto de desarrollo (no aparece en ningún archivo del repo). `[EJEMPLO]` solo está en `src/lib/catalogo/ejemplo.ts`. Ese archivo no se sirve: la fuente del catálogo es `supabase`, y un candado lanza error si alguien la cambia a `local` en producción. Las fotos de desarrollo guardadas con la URL del proyecto de desarrollo no pasarían a producción, porque la base empieza vacía. Y si alguien copiara productos, esas fotos se rechazarían (mostrarían el dibujo de respaldo) por no ser del proyecto de `NEXT_PUBLIC_SUPABASE_URL`. |
 | **c) `NEXT_PUBLIC_SITE_URL`** | **Corregido.** Ya era la única fuente para las `back_urls` de Mercado Pago, los enlaces de los correos y el 404 del proxy. En cambio, `metadataBase`, robots y sitemap caían **en silencio** en `https://<marca.dominio>` si faltaba la variable. Ahora las URLs salen **solo** de `NEXT_PUBLIC_SITE_URL`. `marca.dominio` se usa en un solo lugar, el build de producción, que exige que coincidan y que el correo de contacto sea de ese dominio; si no, falla y lo dice. |
 | **d) Build de producción en una copia** | **Demostrado** en una copia temporal (con clones de APFS; `.env.local` enlazado, no copiado; borrada al terminar). **A)** `VERCEL_ENV=production npm run build` sale con **1**: "FALTAN 29 DATOS [PENDIENTE]… Build DETENIDO". **B)** Con datos de prueba rellenos **solo en la copia** y `NEXT_PUBLIC_SITE_URL=https://pokemart.com.mx`, sale con **0** ("[prelanzamiento] OK", compila y genera 25 páginas). **C)** Con otra URL (`https://otra-cosa.vercel.app`), falla con "NEXT_PUBLIC_SITE_URL debe ser https://pokemart.com.mx". En el camino encontré un falso positivo (el propio componente `<Pendiente>` de `legal.tsx`) y lo corregí; hoy hay **28** pendientes. |
-| **e) MFA** | **No hay.** El panel no tiene pantalla para activar MFA, y `requireAdmin`/`verificarAdmin` solo exigen sesión e `is_admin()`, sin segundo factor. Plan propuesto abajo, **sin implementar**: espera tu aprobación. |
+| **e) MFA** | Al cierre de este bloque no había. **Implementado después el mismo día** (sección "verificación en dos pasos" al inicio de este informe). |
 
-**Plan propuesto para MFA (no hecho):**
+**Plan propuesto para MFA (aprobado e implementado el 2026-12-18; ver arriba):**
 1. Supabase → Authentication → activar MFA con TOTP (ya está en la sección 1 de PRODUCCION.md).
 2. Página `/admin/seguridad`, para un admin que ya inició sesión: "Activar verificación en dos pasos". Usa `supabase.auth.mfa.enroll` (muestra un QR para Google Authenticator o 1Password), luego `challenge` y `verify`. Conviene registrar **dos** dispositivos: el teléfono de Javi y uno de respaldo.
 3. Después de la contraseña, si el usuario ya tiene un factor y su sesión está en nivel `aal1`, ir a `/login/codigo` para escribir el código de 6 dígitos. Al verificarlo, la sesión sube a `aal2`.
